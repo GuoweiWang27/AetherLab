@@ -281,6 +281,18 @@
 .settings-options small { color: var(--muted); }
 .settings-options input { width: 16px; height: 16px; margin-inline-start: auto; accent-color: var(--accent); }
 
+.clear-description { padding: 16px 17px; color: var(--muted); }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 0 15px 15px; }
+.dialog-actions button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-overlay);
+}
+.dialog-actions button:hover { border-color: var(--subdued); }
+.dialog-actions .confirm-clear { color: #ffceac; background: #422c24; border-color: #815845; }
+
 @media (max-width: 830px) {
   .panel { border-top: 1px solid var(--line); }
   .material-content, .inspector-content { overflow: visible; }

@@ -1,19 +1,25 @@
 import { useEffect, useRef } from 'react'
-import type { PointerEvent } from 'react'
+import type { PointerEvent, RefObject } from 'react'
 import { Crosshair, Grid3X3, Scan } from 'lucide-react'
 import { toCell, worldSize } from './canvas'
 import type { Cell } from './canvas'
 import type { Preferences } from './preferences'
+import { SimulationControls } from './SimulationControls'
+import type { SimulationControlsProps } from './SimulationControls'
 import { ToolBar } from './Toolbars'
 import type { Tool } from './tools'
 
 interface CanvasPanelProps {
+  worldCanvas: RefObject<HTMLCanvasElement | null>
+  simulation: SimulationControlsProps
   activeTool: Tool
   color: string
   radius: number
   point: Cell | null
   settings: Preferences
   onPoint: (point: Cell | null) => void
+  onStroke: (from: Cell, to: Cell, erase: boolean) => void
+  onReleaseBrush: () => void
   onTool: (tool: Tool) => void
   onRadius: (radius: number) => void
   onGrid: () => void
@@ -22,11 +28,12 @@ interface CanvasPanelProps {
 const axisX = [0, 128, 256, 384, worldSize.width - 1]
 const axisY = [0, 72, 144, 216, worldSize.height - 1]
 
-function CanvasPreview({ activeTool, color, radius, point, onPoint }: Pick<
-  CanvasPanelProps, 'activeTool' | 'color' | 'radius' | 'point' | 'onPoint'
+function CanvasTools({ activeTool, color, radius, point, onPoint, onStroke, onReleaseBrush }: Pick<
+  CanvasPanelProps, 'activeTool' | 'color' | 'radius' | 'point' | 'onPoint' | 'onStroke' | 'onReleaseBrush'
 >) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const drawRef = useRef<() => void>(() => {})
+  const strokeRef = useRef<{ id: number; last: Cell | null; erase: boolean } | null>(null)
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -92,8 +99,43 @@ function CanvasPreview({ activeTool, color, radius, point, onPoint }: Pick<
     }
   }, [])
 
-  function preview(event: PointerEvent<HTMLCanvasElement>) {
-    onPoint(toCell(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect()))
+  function locate(event: PointerEvent<HTMLCanvasElement>) {
+    return toCell(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect())
+  }
+
+  function start(event: PointerEvent<HTMLCanvasElement>) {
+    const current = locate(event)
+    onPoint(current)
+    const rightButton = event.button === 2
+    const leftTool = event.button === 0 && activeTool !== 'inspect'
+    if (!current || strokeRef.current || !(leftTool || rightButton)) return
+
+    event.currentTarget.setPointerCapture(event.pointerId)
+    const erase = rightButton || activeTool === 'eraser'
+    strokeRef.current = { id: event.pointerId, last: current, erase }
+    onStroke(current, current, erase)
+  }
+
+  function move(event: PointerEvent<HTMLCanvasElement>) {
+    const current = locate(event)
+    const stroke = strokeRef.current
+    if (stroke && stroke.id !== event.pointerId) return
+    onPoint(current)
+    if (!stroke) return
+
+    if (current) {
+      const last = stroke.last ?? current
+      if (last.x !== current.x || last.y !== current.y || !stroke.last) onStroke(last, current, stroke.erase)
+    } else if (stroke.last) onReleaseBrush()
+    stroke.last = current
+  }
+
+  function stop(event: PointerEvent<HTMLCanvasElement>) {
+    if (strokeRef.current?.id === event.pointerId) {
+      strokeRef.current = null
+      onReleaseBrush()
+    }
+    if (event.pointerType !== 'mouse') onPoint(null)
   }
 
   return (
@@ -101,46 +143,55 @@ function CanvasPreview({ activeTool, color, radius, point, onPoint }: Pick<
       ref={canvasRef}
       width={worldSize.width}
       height={worldSize.height}
+      className="tool-canvas"
       role="img"
-      aria-label="工具预览画布"
-      onPointerMove={preview}
-      onPointerDown={preview}
+      aria-label="模拟画布"
+      onPointerMove={move}
+      onPointerDown={start}
+      onPointerUp={stop}
+      onLostPointerCapture={stop}
       onPointerLeave={() => onPoint(null)}
-      onPointerCancel={() => onPoint(null)}
+      onPointerCancel={(event) => { stop(event); onPoint(null) }}
+      onContextMenu={(event) => event.preventDefault()}
     />
   )
 }
 
-export function CanvasPanel(props: CanvasPanelProps) {
+export function CanvasPanel({
+  worldCanvas, simulation, activeTool, color, radius, point, settings,
+  onPoint, onStroke, onReleaseBrush, onTool, onRadius, onGrid,
+}: CanvasPanelProps) {
   return (
     <main className="canvas-panel" aria-labelledby="canvas-title">
       <div className="panel-heading canvas-heading">
         <h2 id="canvas-title"><Scan /> 实验画布</h2>
         <div className="canvas-actions">
+          <SimulationControls {...simulation} />
           <span className="canvas-size">{worldSize.width} × {worldSize.height}</span>
-          <button type="button" className="icon-button grid-button" aria-label="显示网格" title="显示网格" aria-pressed={props.settings.grid} onClick={props.onGrid}>
+          <button type="button" className="icon-button grid-button" aria-label="显示网格" title="显示网格" aria-pressed={settings.grid} onClick={onGrid}>
             <Grid3X3 />
           </button>
         </div>
       </div>
 
-      <ToolBar activeTool={props.activeTool} radius={props.radius} onTool={props.onTool} onRadius={props.onRadius} />
+      <ToolBar activeTool={activeTool} radius={radius} onTool={onTool} onRadius={onRadius} />
 
       <div className="canvas-stage">
         <div className="canvas-viewport">
-          {props.settings.rulers && (
+          {settings.rulers && (
             <>
               <div className="axis axis-x" data-testid="axis-x" aria-hidden="true">{axisX.map((value) => <span key={value}>{value}</span>)}</div>
               <div className="axis axis-y" aria-hidden="true">{axisY.map((value) => <span key={value}>{value}</span>)}</div>
             </>
           )}
-          <div className={`canvas-frame${props.settings.grid ? ' canvas-grid' : ''}`}>
-            <CanvasPreview activeTool={props.activeTool} color={props.color} radius={props.radius} point={props.point} onPoint={props.onPoint} />
-            {!props.point && (
+          <div className={`canvas-frame${settings.grid ? ' canvas-grid' : ''}`}>
+            <canvas ref={worldCanvas} width={worldSize.width} height={worldSize.height} className="world-canvas" data-testid="world-pixels" aria-hidden="true" />
+            <CanvasTools activeTool={activeTool} color={color} radius={radius} point={point} onPoint={onPoint} onStroke={onStroke} onReleaseBrush={onReleaseBrush} />
+            {!point && !simulation.hasParticles && (
               <div className="canvas-hint" aria-hidden="true">
                 <span className="canvas-hint-icon"><Crosshair /></span>
                 <strong>画布就绪</strong>
-                <span>移动指针预览当前工具</span>
+                <span>按住左键绘制 · 右键擦除</span>
               </div>
             )}
             <i className="frame-corner corner-tl" /><i className="frame-corner corner-tr" />

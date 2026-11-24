@@ -1,9 +1,8 @@
-export const worldSize = { width: 512, height: 288 } as const
+import { worldSize } from '../engine/world'
+import type { Cell } from '../engine/world'
 
-export interface Cell {
-  x: number
-  y: number
-}
+export { worldSize }
+export type { Cell }
 
 export function toCell(
   x: number,

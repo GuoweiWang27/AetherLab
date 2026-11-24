@@ -1,18 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
-import { CircleHelp, Crosshair, Layers3, Lock } from 'lucide-react'
+import { Activity, CircleHelp, Crosshair, Layers3 } from 'lucide-react'
 import packageInfo from '../../package.json' with { type: 'json' }
+import { MaterialId } from '../engine/materials'
 import type { Cell } from '../workbench/canvas'
 import { CanvasPanel } from '../workbench/CanvasPanel'
 import { Inspector } from '../workbench/Inspector'
 import { MaterialLibrary } from '../workbench/MaterialLibrary'
-import { materials } from '../workbench/materials'
+import { materials, materialsByCode } from '../workbench/materials'
 import type { Material } from '../workbench/materials'
 import { loadPreferences, savePreferences } from '../workbench/preferences'
 import type { Preferences } from '../workbench/preferences'
 import { SettingsDialog } from '../workbench/SettingsDialog'
-import { PreviewStatus, TopBar } from '../workbench/Toolbars'
+import { ClearWorldDialog } from '../workbench/SimulationControls'
+import { TopBar } from '../workbench/Toolbars'
 import { brush, tools } from '../workbench/tools'
 import type { Tool } from '../workbench/tools'
+import { useSandbox } from '../workbench/useSandbox'
 
 const defaultMaterial = materials.find(({ id }) => id === 'sand') ?? materials[0]
 
@@ -28,18 +31,27 @@ export function App() {
   const [fullscreenError, setFullscreenError] = useState(false)
   const shell = useRef<HTMLDivElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
+  const clearDialog = useRef<HTMLDialogElement>(null)
+  const sandbox = useSandbox()
+  const { toggleRunning, metrics } = sandbox
+  const cellCode = point && sandbox.world.read(point.x, point.y)
+  const cellMaterial = cellCode === null ? undefined : materialsByCode.get(cellCode)
 
   useEffect(() => savePreferences(settings), [settings])
 
   useEffect(() => {
     function shortcuts(event: KeyboardEvent) {
       const target = event.target
-      if (event.altKey || event.ctrlKey || event.metaKey || dialog.current?.open) return
+      if (event.altKey || event.ctrlKey || event.metaKey || dialog.current?.open || clearDialog.current?.open) return
       if (target instanceof HTMLElement && (target.isContentEditable || target.matches('input, textarea, select'))) return
       const shortcut = event.key.toUpperCase()
       if (shortcut === tools.brush.shortcut) setTool('brush')
       if (shortcut === tools.eraser.shortcut) setTool('eraser')
       if (shortcut === tools.inspect.shortcut) setTool('inspect')
+      if (event.code === 'Space' && !(target instanceof HTMLElement && target.closest('button'))) {
+        event.preventDefault()
+        if (!event.repeat) toggleRunning()
+      }
     }
 
     function fullscreenChanged() {
@@ -52,7 +64,7 @@ export function App() {
       window.removeEventListener('keydown', shortcuts)
       document.removeEventListener('fullscreenchange', fullscreenChanged)
     }
-  }, [])
+  }, [toggleRunning])
 
   async function changeFullscreen() {
     setFullscreenError(false)
@@ -91,30 +103,48 @@ export function App() {
           <MaterialLibrary material={material} onSelect={setMaterial} onClose={() => setMaterialsOpen(false)} />
         </div>
         <CanvasPanel
+          worldCanvas={sandbox.canvas}
+          simulation={{
+            running: sandbox.running,
+            speed: sandbox.speed,
+            hasParticles: metrics.count > 0,
+            onToggle: toggleRunning,
+            onStep: sandbox.step,
+            onSpeed: sandbox.setSpeed,
+            onClear: () => clearDialog.current?.showModal(),
+          }}
           activeTool={tool}
           color={material.color}
           radius={radius}
           point={point}
           settings={settings}
           onPoint={trackPoint}
+          onStroke={(from, to, erase) => sandbox.stroke(from, to, radius, erase ? MaterialId.Air : material.code)}
+          onReleaseBrush={sandbox.releaseBrush}
           onTool={setTool}
           onRadius={setRadius}
           onGrid={() => setSettings((current) => ({ ...current, grid: !current.grid }))}
         />
         <div className="inspector-slot" hidden={!inspectorOpen}>
-          <Inspector material={material} point={point} onClose={() => setInspectorOpen(false)} />
+          <Inspector material={material} point={point} cellMaterial={cellMaterial} onClose={() => setInspectorOpen(false)} />
         </div>
       </div>
 
       <footer className="status-bar">
-        <PreviewStatus />
-        <span className="status-restriction"><Lock /> 模拟待接入</span>
+        <span className={sandbox.running ? 'simulation-running' : 'simulation-paused'}><Activity /> {sandbox.running ? '模拟运行中' : '已暂停'}</span>
+        <span className="status-metrics">
+          <span>粒子 <b data-testid="particle-count">{metrics.count}</b></span>
+          <span><b data-testid="fps">{metrics.fps ?? '—'}</b> FPS</span>
+          <span><b data-testid="tps">{sandbox.running ? metrics.tps ?? '—' : 0}</b> TPS</span>
+          <span>步 <b data-testid="simulation-tick">{metrics.tick}</b></span>
+        </span>
         <span><Layers3 /> {material.name} <span className="status-divider">/</span> {tools[tool].label}</span>
         <span className="status-coordinates" role="group" aria-label="指针坐标"><Crosshair /> X {point?.x ?? '—'} <span className="status-divider">·</span> Y {point?.y ?? '—'}</span>
         {fullscreenError && <span role="status" className="status-error"><CircleHelp /> 浏览器未允许全屏</span>}
       </footer>
 
       <SettingsDialog dialogRef={dialog} settings={settings} onSetting={changeSetting} />
+      <ClearWorldDialog dialogRef={clearDialog} onClear={sandbox.clear} />
     </div>
   )
 }

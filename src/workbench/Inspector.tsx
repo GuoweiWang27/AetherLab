@@ -1,4 +1,5 @@
 import { Crosshair, PanelRightClose, SlidersHorizontal } from 'lucide-react'
+import { materialRules } from '../engine/materials'
 import type { Cell } from './canvas'
 import { MaterialSwatch } from './MaterialLibrary'
 import { categories } from './materials'
@@ -7,10 +8,11 @@ import type { Material } from './materials'
 interface InspectorProps {
   material: Material
   point: Cell | null
+  cellMaterial: Material | undefined
   onClose: () => void
 }
 
-export function Inspector({ material, point, onClose }: InspectorProps) {
+export function Inspector({ material, point, cellMaterial, onClose }: InspectorProps) {
   const category = categories.find((item) => item.id === material.category)
 
   return (
@@ -31,18 +33,19 @@ export function Inspector({ material, point, onClose }: InspectorProps) {
           <dl className="material-properties">
             <div><dt>分类</dt><dd>{category?.name}</dd></div>
             <div><dt>默认物态</dt><dd>{material.state}</dd></div>
-            <div><dt>预览颜色</dt><dd><i style={{ backgroundColor: material.color }} /> <code>{material.color.toUpperCase()}</code></dd></div>
+            <div><dt>材料颜色</dt><dd><i style={{ backgroundColor: material.color }} /> <code>{material.color.toUpperCase()}</code></dd></div>
+            <div><dt>模拟密度权重</dt><dd><code>{materialRules[material.code].density}</code></dd></div>
           </dl>
           <p className="material-description">{material.description}</p>
         </section>
 
         <section className="cell-section" aria-labelledby="cell-title">
-          <h3 id="cell-title" className="section-label"><Crosshair /> 画布坐标</h3>
+          <h3 id="cell-title" className="section-label"><Crosshair /> 画布格点</h3>
           <dl className="coordinate-grid">
             <div><dt>X</dt><dd>{point?.x ?? '—'}</dd></div>
             <div><dt>Y</dt><dd>{point?.y ?? '—'}</dd></div>
           </dl>
-          <p className="cell-note">坐标随指针实时更新。粒子属性将在模拟接入后显示。</p>
+          <p className="cell-note" data-testid="cell-material">当前格点：{cellMaterial?.name ?? '—'}</p>
         </section>
       </div>
     </aside>

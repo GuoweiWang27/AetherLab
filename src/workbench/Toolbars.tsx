@@ -1,6 +1,6 @@
 import {
-  Activity, ChevronRight, FilePlus2, FolderOpen, Maximize, Minimize, PanelLeftOpen,
-  PanelRightOpen, Play, Redo2, Save, Settings2, StepForward, Undo2,
+  ChevronRight, FilePlus2, FolderOpen, Maximize, Minimize, PanelLeftOpen,
+  PanelRightOpen, Redo2, Save, Settings2, Undo2,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { brush, tools } from './tools'
@@ -25,7 +25,6 @@ const pendingActions = [
     { label: '保存世界', icon: Save },
   ],
   [{ label: '撤销', icon: Undo2 }, { label: '重做', icon: Redo2 }],
-  [{ label: '运行模拟', icon: Play }, { label: '单步运行', icon: StepForward }],
 ] satisfies readonly (readonly { label: string; icon: LucideIcon }[])[]
 
 export function TopBar(props: TopBarProps) {
@@ -86,7 +85,7 @@ interface ToolBarProps {
 export function ToolBar({ activeTool, radius, onTool, onRadius }: ToolBarProps) {
   return (
     <div className="tool-bar">
-      <div className="tool-options" role="group" aria-label="预览工具">
+      <div className="tool-options" role="group" aria-label="画布工具">
         {(Object.entries(tools) as [Tool, typeof tools[Tool]][]).map(([id, { label, shortcut, icon: Icon }]) => (
           <button
             key={id}
@@ -118,8 +117,4 @@ export function ToolBar({ activeTool, radius, onTool, onRadius }: ToolBarProps) 
       </div>
     </div>
   )
-}
-
-export function PreviewStatus() {
-  return <span className="preview-status"><Activity /> 预览模式</span>
 }

@@ -39,9 +39,10 @@ test('filters and selects materials and preserves the selection when panels reop
 
 test('updates keyboard tools, radius, and the high-DPI canvas pointer', async ({ page }) => {
   await page.goto('/')
-  const canvas = page.getByRole('img', { name: '工具预览画布' })
+  const canvas = page.getByRole('img', { name: '模拟画布' })
   const radius = page.getByRole('slider', { name: '笔刷半径' })
 
+  await expect(page.getByTestId('fps')).toHaveText(/^[1-9]\d*$/)
   await page.keyboard.press('e')
   await expect(page.getByRole('button', { name: '橡皮' })).toHaveAttribute('aria-pressed', 'true')
   await radius.focus()
@@ -73,7 +74,7 @@ test('saves view preferences and labels unfinished operations as unavailable', a
   await page.goto('/')
   const grid = page.getByRole('button', { name: '显示网格' })
   await expect(grid).toHaveAttribute('aria-pressed', 'true')
-  for (const action of ['新建世界', '打开世界', '保存世界', '运行模拟', '单步运行']) {
+  for (const action of ['新建世界', '打开世界', '保存世界', '单步运行']) {
     await expect(page.getByRole('button', { name: action })).toBeDisabled()
   }
 
