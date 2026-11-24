@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { PointerEvent, RefObject } from 'react'
-import { Crosshair, Grid3X3, Scan, Thermometer } from 'lucide-react'
+import { Crosshair, Grid3X3, Scan, Thermometer, Waypoints } from 'lucide-react'
+import { reactionLegend } from '../engine/reactionCatalog'
 import { thermalStops } from '../rendering/thermalPalette'
 import { toCell, worldSize } from './canvas'
 import type { Cell } from './canvas'
@@ -26,6 +27,8 @@ interface CanvasPanelProps {
   onGrid: () => void
   thermalView: boolean
   onThermal: () => void
+  reactionView: boolean
+  onReaction: () => void
 }
 
 const axisX = [0, 128, 256, 384, worldSize.width - 1]
@@ -163,7 +166,7 @@ function CanvasTools({ activeTool, color, radius, point, onPoint, onStroke, onRe
 
 export function CanvasPanel({
   worldCanvas, simulation, activeTool, color, radius, point, settings,
-  onPoint, onStroke, onReleaseBrush, onTool, onRadius, onGrid, thermalView, onThermal,
+  onPoint, onStroke, onReleaseBrush, onTool, onRadius, onGrid, thermalView, onThermal, reactionView, onReaction,
 }: CanvasPanelProps) {
   return (
     <main className="canvas-panel" aria-labelledby="canvas-title">
@@ -177,6 +180,9 @@ export function CanvasPanel({
           </button>
           <button type="button" className="icon-button grid-button" aria-label="热成像" title="切换热成像" aria-pressed={thermalView} onClick={onThermal}>
             <Thermometer />
+          </button>
+          <button type="button" className="icon-button grid-button" aria-label="反应观察" title="切换反应观察" aria-pressed={reactionView} onClick={onReaction}>
+            <Waypoints />
           </button>
         </div>
       </div>
@@ -214,6 +220,11 @@ export function CanvasPanel({
             <div className="thermal-gradient" style={{ backgroundImage: `linear-gradient(to right, ${thermalStops.map(({ color }) => color).join(', ')})` }} />
             <div className="thermal-ticks">{thermalStops.map(({ value }) => <span key={value}>{value}</span>)}</div>
           </div>
+        </div>
+      )}
+      {reactionView && (
+        <div className="reaction-legend" aria-label="反应类型图例">
+          {reactionLegend.map(({ code, name, color }) => <span key={code}><i style={{ backgroundColor: color }} />{name}</span>)}
         </div>
       )}
     </main>

@@ -2,10 +2,16 @@ import type { World } from '../engine/world'
 import { MaterialId, materials } from '../engine/materials'
 import { minimumTemperature } from '../engine/thermal'
 import { thermalPixels } from './thermalPalette'
+import { reactionLegend } from '../engine/reactionCatalog'
+import { reactionHighlightTicks } from '../engine/reactionActivity'
+
+export type ViewMode = 'material' | 'thermal' | 'reaction'
 
 const shades = [1, 0.88, 0.95, 1.06] as const
 const paletteBytes = new Uint8ClampedArray((Math.max(...materials.map(({ code }) => code)) + 1) * shades.length * 4)
 const palette = new Uint32Array(paletteBytes.buffer)
+const mutedBytes = new Uint8ClampedArray(paletteBytes.length)
+const mutedPalette = new Uint32Array(mutedBytes.buffer)
 const burnable = Uint8Array.from(materials, ({ fuel }) => Number(Boolean(fuel)))
 
 function colors(bytes: number[]) {
@@ -21,10 +27,18 @@ for (const { code, color, opacity = 1 } of materials) {
   const blue = Number.parseInt(color.slice(5, 7), 16)
   shades.forEach((shade, index) => {
     paletteBytes.set([red * shade, green * shade, blue * shade, 255 * opacity], (code * shades.length + index) * 4)
+    mutedBytes.set([red * 0.7, green * 0.7, blue * 0.7, 142 * opacity], (code * shades.length + index) * 4)
   })
 }
 
-export function createWorldRenderer(canvas: HTMLCanvasElement, world: World, thermalView: boolean) {
+const signalAges = 6
+const signalPalette = reactionLegend.reduce((entries, { code, color }) => {
+  const rgb = [1, 3, 5].map((offset) => Number.parseInt(color.slice(offset, offset + 2), 16))
+  entries[code] = colors(Array.from({ length: signalAges }, (_, age) => [...rgb, 255 - age * 28]).flat())
+  return entries
+}, [] as Uint32Array[])
+
+export function createWorldRenderer(canvas: HTMLCanvasElement, world: World, view: ViewMode) {
   const context = canvas.getContext('2d')
   if (!context) return () => {}
 
@@ -33,7 +47,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement, world: World, the
   let rendered = -1
   let renderedPhase = -1
 
-  if (thermalView) {
+  if (view === 'thermal') {
     return () => {
       if (rendered === world.thermalRevision) return
       const temperatures = world.temperatures
@@ -42,6 +56,28 @@ export function createWorldRenderer(canvas: HTMLCanvasElement, world: World, the
       }
       context.putImageData(image, 0, 0)
       rendered = world.thermalRevision
+    }
+  }
+
+  if (view === 'reaction') {
+    let renderedTotal = -1
+    return () => {
+      const active = world.tick - world.activity.newestTick < reactionHighlightTicks
+      const phase = active ? world.tick >>> 2 : -1
+      if (rendered === world.revision && renderedPhase === phase && renderedTotal === world.activity.total) return
+      const cells = world.data
+      const ticks = world.activity.markedTicks
+      const kinds = world.activity.markedKinds
+      for (let index = 0; index < cells.length; index++) {
+        const time = active ? ticks[index]! : 0
+        const age = world.tick + 1 - time
+        const signal = time && age < reactionHighlightTicks ? signalPalette[kinds[index]!]?.[age >>> 3] : undefined
+        pixels[index] = signal ?? mutedPalette[cells[index]! * shades.length] ?? 0
+      }
+      context.putImageData(image, 0, 0)
+      rendered = world.revision
+      renderedPhase = phase
+      renderedTotal = world.activity.total
     }
   }
 

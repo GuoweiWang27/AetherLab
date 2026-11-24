@@ -4,7 +4,7 @@ import { filterMaterials, materials } from '../../src/workbench/materials'
 
 describe('material search', () => {
   it('finds Chinese and case-insensitive English names', () => {
-    expect(filterMaterials('水').map(({ id }) => id)).toEqual(['water'])
+    expect(filterMaterials('水').map(({ id }) => id)).toEqual(['water', 'saltwater'])
     expect(filterMaterials('  SAnD  ').map(({ id }) => id)).toEqual(['sand'])
   })
 

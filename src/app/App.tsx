@@ -4,6 +4,7 @@ import packageInfo from '../../package.json' with { type: 'json' }
 import { MaterialId, materialRules } from '../engine/materials'
 import type { Cell } from '../workbench/canvas'
 import { CanvasPanel } from '../workbench/CanvasPanel'
+import { Encyclopedia } from '../workbench/Encyclopedia'
 import { Inspector } from '../workbench/Inspector'
 import { MaterialLibrary } from '../workbench/MaterialLibrary'
 import type { Material } from '../workbench/materials'
@@ -31,6 +32,7 @@ export function App() {
   const shell = useRef<HTMLDivElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const clearDialog = useRef<HTMLDialogElement>(null)
+  const encyclopedia = useRef<HTMLDialogElement>(null)
   const sandbox = useSandbox()
   const { toggleRunning, metrics } = sandbox
   const cellCode = point && sandbox.world.read(point.x, point.y)
@@ -43,7 +45,7 @@ export function App() {
   useEffect(() => {
     function shortcuts(event: KeyboardEvent) {
       const target = event.target
-      if (event.altKey || event.ctrlKey || event.metaKey || dialog.current?.open || clearDialog.current?.open) return
+      if (event.altKey || event.ctrlKey || event.metaKey || dialog.current?.open || clearDialog.current?.open || encyclopedia.current?.open) return
       if (target instanceof HTMLElement && (target.isContentEditable || target.matches('input, textarea, select'))) return
       const shortcut = event.key.toUpperCase()
       if (shortcut === tools.brush.shortcut) setTool('brush')
@@ -99,6 +101,7 @@ export function App() {
         onInspector={() => setInspectorOpen(true)}
         onFullscreen={changeFullscreen}
         onSettings={() => dialog.current?.showModal()}
+        onEncyclopedia={() => encyclopedia.current?.showModal()}
       />
 
       <div className="workspace">
@@ -110,7 +113,7 @@ export function App() {
           simulation={{
             running: sandbox.running,
             speed: sandbox.speed,
-            hasParticles: metrics.count > 0 || sandbox.world.hasTemperatureChanges,
+            hasParticles: metrics.count > 0 || sandbox.world.hasTemperatureChanges || sandbox.world.activity.total > 0,
             onToggle: toggleRunning,
             onStep: sandbox.step,
             onSpeed: sandbox.setSpeed,
@@ -127,11 +130,16 @@ export function App() {
           onTool={setTool}
           onRadius={setRadius}
           onGrid={() => setSettings((current) => ({ ...current, grid: !current.grid }))}
-          thermalView={sandbox.thermalView}
-          onThermal={() => sandbox.setThermalView((current) => !current)}
+          thermalView={sandbox.view === 'thermal'}
+          onThermal={() => sandbox.setView((current) => current === 'thermal' ? 'material' : 'thermal')}
+          reactionView={sandbox.view === 'reaction'}
+          onReaction={() => {
+            if (sandbox.view !== 'reaction') setInspectorOpen(true)
+            sandbox.setView((current) => current === 'reaction' ? 'material' : 'reaction')
+          }}
         />
         <div className="inspector-slot" hidden={!inspectorOpen}>
-          <Inspector material={material} point={point} cellMaterial={cellMaterial} cellBurning={cellBurning} cellTemperature={cellTemperature} onClose={() => setInspectorOpen(false)} />
+          <Inspector material={material} point={point} cellMaterial={cellMaterial} cellBurning={cellBurning} cellTemperature={cellTemperature} activity={sandbox.view === 'reaction' ? sandbox.world.activity : undefined} onClose={() => setInspectorOpen(false)} />
         </div>
       </div>
 
@@ -149,6 +157,7 @@ export function App() {
       </footer>
 
       <SettingsDialog dialogRef={dialog} settings={settings} onSetting={changeSetting} />
+      <Encyclopedia dialogRef={encyclopedia} />
       <ClearWorldDialog dialogRef={clearDialog} onClear={sandbox.clear} />
     </div>
   )

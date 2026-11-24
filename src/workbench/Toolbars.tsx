@@ -1,5 +1,5 @@
 import {
-  ChevronRight, FilePlus2, FolderOpen, Maximize, Minimize, PanelLeftOpen,
+  BookOpen, ChevronRight, FilePlus2, FolderOpen, Maximize, Minimize, PanelLeftOpen,
   PanelRightOpen, Redo2, Save, Settings2, Undo2,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -16,6 +16,7 @@ interface TopBarProps {
   onInspector: () => void
   onFullscreen: () => void
   onSettings: () => void
+  onEncyclopedia: () => void
 }
 
 const pendingActions = [
@@ -66,6 +67,7 @@ export function TopBar(props: TopBarProps) {
             <PanelRightOpen />
           </button>
         )}
+        <button type="button" className="icon-button" aria-label="百科" title="材料与反应百科" onClick={props.onEncyclopedia}><BookOpen /></button>
         <button type="button" className="icon-button" aria-label="设置" title="设置" onClick={props.onSettings}><Settings2 /></button>
         <button type="button" className="icon-button fullscreen-button" disabled={!props.fullscreenAvailable} aria-label={fullscreenLabel} title={fullscreenLabel} onClick={props.onFullscreen}>
           <FullscreenIcon />

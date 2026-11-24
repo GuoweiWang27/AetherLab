@@ -6,6 +6,7 @@ import { brushHeat } from '../engine/thermal'
 import { World } from '../engine/world'
 import type { Cell } from '../engine/world'
 import { createWorldRenderer } from '../rendering/worldRenderer'
+import type { ViewMode } from '../rendering/worldRenderer'
 
 const sampleMilliseconds = 500
 type BrushEffect = MaterialId | 'heat' | 'cool'
@@ -22,7 +23,7 @@ export function useSandbox() {
   const [world] = useState(() => new World())
   const [running, setRunning] = useState(true)
   const [speed, setSpeed] = useState<SimulationSpeed>(1)
-  const [thermalView, setThermalView] = useState(false)
+  const [view, setView] = useState<ViewMode>('material')
   const [metrics, setMetrics] = useState({ fps: null as number | null, tps: null as number | null, count: 0, tick: 0 })
   const canvas = useRef<HTMLCanvasElement>(null)
   const heldBrush = useRef<{ point: Cell; radius: number; effect: BrushEffect } | null>(null)
@@ -31,7 +32,7 @@ export function useSandbox() {
     const surface = canvas.current
     if (!surface) return
 
-    const draw = createWorldRenderer(surface, world, thermalView)
+    const draw = createWorldRenderer(surface, world, view)
     const clock = new SimulationClock()
     let previousTime: number | null = null
     let sampleStart: number | null = null
@@ -84,7 +85,7 @@ export function useSandbox() {
       cancelAnimationFrame(frameId)
       document.removeEventListener('visibilitychange', resetTiming)
     }
-  }, [world, running, speed, thermalView])
+  }, [world, running, speed, view])
 
   const publishWorld = useCallback(() => {
     setMetrics((previous) => ({ ...previous, count: world.count, tick: world.tick }))
@@ -119,5 +120,5 @@ export function useSandbox() {
     publishWorld()
   }
 
-  return { world, canvas, metrics, running, toggleRunning, speed, setSpeed, thermalView, setThermalView, stroke, releaseBrush, step, clear }
+  return { world, canvas, metrics, running, toggleRunning, speed, setSpeed, view, setView, stroke, releaseBrush, step, clear }
 }

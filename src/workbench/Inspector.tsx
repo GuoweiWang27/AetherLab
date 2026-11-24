@@ -1,9 +1,11 @@
 import { Crosshair, PanelRightClose, SlidersHorizontal } from 'lucide-react'
 import { ambientTemperature } from '../engine/thermal'
+import type { ReactionActivity } from '../engine/reactionActivity'
 import type { Cell } from './canvas'
 import { MaterialSwatch } from './MaterialLibrary'
 import { categories } from './materials'
 import type { Material } from './materials'
+import { ReactionLog } from './ReactionLog'
 
 interface InspectorProps {
   material: Material
@@ -11,10 +13,11 @@ interface InspectorProps {
   cellMaterial: Material | undefined
   cellBurning: boolean
   cellTemperature: number | null
+  activity?: ReactionActivity
   onClose: () => void
 }
 
-export function Inspector({ material, point, cellMaterial, cellBurning, cellTemperature, onClose }: InspectorProps) {
+export function Inspector({ material, point, cellMaterial, cellBurning, cellTemperature, activity, onClose }: InspectorProps) {
   const category = categories.find((item) => item.id === material.category)
 
   return (
@@ -26,6 +29,7 @@ export function Inspector({ material, point, cellMaterial, cellBurning, cellTemp
         </button>
       </div>
       <div className="inspector-content">
+        {activity ? <ReactionLog activity={activity} total={activity.total} /> : <>
         <section aria-labelledby="selected-material-title">
           <h3 id="selected-material-title" className="section-label">所选材料</h3>
           <div className="material-identity">
@@ -53,6 +57,7 @@ export function Inspector({ material, point, cellMaterial, cellBurning, cellTemp
           <p className="cell-note">实时温度 <code data-testid="cell-temperature">{cellTemperature === null ? '—' : `${cellTemperature.toFixed(1)} °C`}</code></p>
           {cellBurning && <p className="cell-burning">燃烧中</p>}
         </section>
+        </>}
       </div>
     </aside>
   )

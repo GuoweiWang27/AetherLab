@@ -9,6 +9,7 @@ export const categories = [
   { id: 'solids', name: '固体', english: 'SOLIDS' },
   { id: 'powders', name: '粉末', english: 'POWDERS' },
   { id: 'liquids', name: '液体', english: 'LIQUIDS' },
+  { id: 'chemistry', name: '化学', english: 'CHEMISTRY' },
   { id: 'gases', name: '气体', english: 'GASES' },
   { id: 'metals', name: '金属', english: 'METALS' },
   { id: 'energy', name: '能量', english: 'ENERGY' },
