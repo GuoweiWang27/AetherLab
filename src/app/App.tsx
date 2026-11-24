@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Activity, CircleHelp, Crosshair, Layers3 } from 'lucide-react'
 import packageInfo from '../../package.json' with { type: 'json' }
-import { Valley } from '../adventure/Valley'
+import { Adventure } from '../adventure/Adventure'
 import { MaterialId, materialRules } from '../engine/materials'
 import type { Scene } from '../storage/scenes'
 import type { Cell } from '../workbench/canvas'
@@ -316,7 +316,7 @@ export function App() {
       <ExperimentDialog dialogRef={experimentDialog} samples={sandbox.samples} recording={sandbox.recording} onToggle={sandbox.toggleRecording} notes={notes} onNotes={setNotes} />
       {scenePanel && <SceneDialog key={scenePanel} mode={scenePanel} name={name} notes={notes} create={createScene} onLoaded={switchWorld} onNew={(template) => switchWorld(undefined, template)} onSaved={applyMetadata} onClose={() => setScenePanel(null)} />}
     </div>
-    {exploring && <Valley onLab={() => changeMode(false)} />}
+    {exploring && <Adventure onLab={() => changeMode(false)} />}
     </>
   )
 }

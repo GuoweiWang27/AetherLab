@@ -3,13 +3,21 @@ import { useEffect, useRef, useState } from 'react'
 import { reactionCatalog } from '../engine/reactionCatalog'
 import { createWorldRenderer } from '../rendering/worldRenderer'
 import { buildSeparator, outputGoal, separatorOutput, stepSeparator } from './separation'
+import { DeviceBoard } from './DeviceBoard'
+
+const devices = [
+  { id: 'heater', name: '加热器', slot: '加热槽插槽', icon: Flame },
+  { id: 'condenser', name: '冷凝器', slot: '冷凝槽插槽', icon: Snowflake },
+] as const
+type Part = typeof devices[number]['id']
 
 export function SeparatorDialog({ close, collect }: { close: () => void; collect: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const [world] = useState(buildSeparator)
-  const [heater, setHeater] = useState(false)
-  const [condenser, setCondenser] = useState(false)
+  const [installed, setInstalled] = useState<Part[]>([])
+  const heater = installed.includes('heater')
+  const condenser = installed.includes('condenser')
   const [running, setRunning] = useState(false)
   const [output, setOutput] = useState(() => separatorOutput(world))
   const [runningStep, setRunningStep] = useState(0)
@@ -42,11 +50,8 @@ export function SeparatorDialog({ close, collect }: { close: () => void; collect
         <div><span className="valley-kicker">河谷实验站</span><h2 id="separator-title">盐水分离实验</h2></div>
         <form method="dialog"><button className="valley-icon" aria-label="关闭实验台" title="关闭实验台"><X /></button></form>
       </header>
-      <p>装好两个部件。盐留在加热槽，蒸汽经管道进入冷凝槽变成淡水。</p>
-      <div className="separator-parts">
-        <button type="button" disabled={heater} onClick={() => setHeater(true)}><Flame />{heater ? '加热器已安装' : '安装加热器'}</button>
-        <button type="button" disabled={condenser} onClick={() => setCondenser(true)}><Snowflake />{condenser ? '冷凝器已安装' : '安装冷凝器'}</button>
-      </div>
+      <p>把部件拖到对应插槽。盐留在加热槽，蒸汽经管道进入冷凝槽变成淡水。</p>
+      <DeviceBoard devices={devices} installed={installed} onChange={setInstalled} locked={running || runningStep > 0} />
       <div className="separator-scope">
         <div><span>{heater && <Flame />}加热槽</span><span>{condenser && <Snowflake />}冷凝槽</span></div>
         <canvas ref={canvas} width={world.width} height={world.height} role="img" aria-label="分离装置模拟画布" />

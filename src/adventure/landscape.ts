@@ -1,4 +1,5 @@
-import { mapHeight, mapWidth, places } from './progress'
+import { mapHeight, mapWidth } from './progress'
+import { cavePlaces } from './caveProgress'
 
 const floor = 172
 type Context = CanvasRenderingContext2D
@@ -113,8 +114,8 @@ export function paintTerrain(c: Context, cavePowered: boolean, caveOpen: boolean
   }
 }
 
-export function paintAvatar(c: Context, x: number, facing: -1 | 1, walking: boolean) {
-  const foot = x > 259 && x < 378 ? floor + 5 : floor
+export function paintAvatar(c: Context, x: number, facing: -1 | 1, walking: boolean, wet: boolean) {
+  const foot = wet ? floor + 5 : floor
   const gait = walking ? Math.floor(x / 5) % 2 : 0
   block(c, '#172c39', x - 8, foot, 16, 2)
   block(c, '#0f1f2b', x - 5, foot - 7 + gait, 4, 7 - gait)
@@ -128,9 +129,77 @@ export function paintAvatar(c: Context, x: number, facing: -1 | 1, walking: bool
   block(c, '#eee2af', x - facing * 7, foot - 13, 3, 7)
 }
 
-export function paintWaypoint(c: Context, place: keyof typeof places) {
-  const x = places[place].x
-  const y = place === 'station' ? 87 : place === 'pool' ? 143 : 86
+export function paintWaypoint(c: Context, x: number, y: number) {
   polygon(c, '#eecc9b', [[x, y], [x + 4, y + 4], [x, y + 8], [x - 4, y + 4]])
   block(c, '#f6e7bd', x, y + 3, 1, 2)
+}
+
+export function paintCave(c: Context, mined: boolean, bareCoal: boolean, gateOpen: boolean) {
+  const depth = c.createLinearGradient(0, 4, 0, 175)
+  depth.addColorStop(0, '#12202c')
+  depth.addColorStop(1, '#302d37')
+  c.fillStyle = depth
+  c.fillRect(0, 0, mapWidth, mapHeight)
+  polygon(c, '#263542', [[0, 0], [126, 0], [87, 43], [44, 68], [28, 129], [0, 148]])
+  polygon(c, '#425463', [[0, 83], [31, 66], [55, 49], [78, 52], [96, 90], [89, 172], [0, 172]])
+  polygon(c, '#608297', [[21, 172], [36, 125], [51, 95], [70, 94], [77, 125], [76, 172]])
+  polygon(c, '#94b1b6', [[33, 172], [44, 134], [57, 108], [66, 109], [66, 172]])
+  for (let x = 22; x < 66; x += 9) block(c, '#73878c', x, 169 - Math.floor(x / 10), 12, 3)
+
+  for (let x = 95; x < mapWidth; x += 4) {
+    const height = 42 + Math.round(14 * Math.sin(x * 0.031) + 8 * Math.sin(x * 0.075))
+    const peak = height + (x * 37) % 11
+    block(c, '#242b38', x, 0, 4, peak)
+    block(c, '#3d3b46', x, peak - 7, 4, 2)
+  }
+  for (const [x, y, w, h] of [[108, 104, 92, 68], [211, 123, 95, 49], [324, 91, 124, 81], [449, 115, 127, 57]] as const) {
+    polygon(c, '#343744', [[x, 172], [x + 8, y + 17], [x + 29, y], [x + w - 23, y + 7], [x + w, y + 25], [x + w, 172]])
+    polygon(c, '#42424c', [[x + 8, y + 17], [x + 29, y], [x + w - 23, y + 7], [x + w - 10, y + 16], [x + 29, y + 10]])
+    for (let j = 0; j < 11; j++) block(c, '#4b4950', x + 13 + (j * 29) % (w - 17), y + 24 + (j * 13) % (h - 25), 4 + j % 7, 1)
+  }
+  for (const x of [104, 232, 335, 460]) {
+    block(c, '#232631', x - 2, 82, 10, 90)
+    block(c, '#514439', x, 79, 7, 93)
+    block(c, '#74604e', x, 79, 2, 93)
+    block(c, '#55483b', x - 13, 78, 35, 5)
+    const lamp = c.createRadialGradient(x + 7, 120, 0, x + 7, 120, 40)
+    lamp.addColorStop(0, '#dc8c3866')
+    lamp.addColorStop(1, '#dc8c3800')
+    c.fillStyle = lamp
+    c.fillRect(x - 33, 80, 80, 80)
+    block(c, '#b7774c', x + 6, 116, 7, 8)
+    block(c, '#ffd48a', x + 8, 117, 3, 5)
+  }
+  for (let i = 0; i < 18; i++) {
+    const x = cavePlaces.ore.x - 18 + (i * 17) % 37
+    const y = 130 + (i * 13) % 32
+    block(c, mined ? '#3d5153' : i % 3 ? '#78a491' : '#cf9c70', x, y, 3 + i % 5, 2)
+  }
+  for (let i = 0; i < 16; i++) {
+    const x = cavePlaces.coal.x - 19 + (i * 19) % 38
+    const y = 137 + (i * 11) % 27
+    block(c, bareCoal ? '#3b3943' : i % 3 ? '#171e2b' : '#5c5b68', x, y, 4 + i % 5, 3)
+  }
+  block(c, '#212a34', 361, 142, 53, 30)
+  block(c, '#5e5a5c', 365, 133, 42, 7)
+  block(c, '#8d6656', 363, 146, 49, 4)
+  block(c, '#352b31', 377, 145, 18, 16)
+  block(c, '#b66b4b', 382, 155, 10, 4)
+  block(c, '#546272', 400, 113, 7, 22)
+  block(c, '#686573', 397, 112, 13, 3)
+  block(c, '#785a50', 489, 143, 14, 29)
+  block(c, gateOpen ? '#85c79c' : '#a85e52', 492, 145, 8, 4)
+  block(c, '#171d2a', 517, 111, 36, 61)
+  if (!gateOpen) {
+    for (let y = 117; y < 168; y += 8) block(c, '#595865', 517, y, 36, 3)
+  }
+  block(c, '#302c38', 0, floor, mapWidth, mapHeight - floor)
+  block(c, '#656061', 0, floor, mapWidth, 2)
+  for (let i = 0; i < 304; i++) {
+    const scattered = Math.imul(i + 71, 0x9e3779b1) >>> 0
+    block(c, i % 2 === 0 ? '#423e45' : '#4e4649', (scattered >>> 16) % mapWidth, 175 + (scattered & 0xffff) % 54, 2 + i % 8, 1 + i % 2)
+  }
+  for (let x = 443; x < mapWidth; x += 11) block(c, '#78634f', x, 175, 5, 3)
+  block(c, '#94908b', 443, 173, 133, 1)
+  block(c, '#797985', 443, 178, 133, 1)
 }

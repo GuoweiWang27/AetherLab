@@ -1,0 +1,29 @@
+import { BookOpen, Compass, Droplet, FlaskConical, LockKeyhole, Pickaxe, X } from 'lucide-react'
+import { useEffect, useRef } from 'react'
+import packageInfo from '../../package.json' with { type: 'json' }
+
+export function AdventureHeader({ onBook, onLab }: { onBook: () => void; onLab: () => void }) {
+  return (
+    <header className="valley-header">
+      <div className="valley-brand"><span><Compass /></span><div><strong>AetherLab</strong><small>探索模式 · v{packageInfo.version}</small></div></div>
+      <div className="valley-nav">
+        <button type="button" onClick={onBook}><BookOpen /> 发现图鉴</button>
+        <button type="button" onClick={onLab}><FlaskConical /> 自由实验室</button>
+      </div>
+    </header>
+  )
+}
+
+export function DiscoveryBook({ foundSalt, foundCopper, close }: { foundSalt: boolean; foundCopper: boolean; close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => { dialog.current?.showModal() }, [])
+
+  return (
+    <dialog ref={dialog} className="valley-dialog" aria-labelledby="journal-title" onClose={close}>
+      <header><div><span className="valley-kicker">探索记录</span><h2 id="journal-title">发现图鉴</h2></div><form method="dialog"><button className="valley-icon" aria-label="关闭发现图鉴"><X /></button></form></header>
+      {foundSalt ? <div className="journal-entry"><Droplet /><div><h3>盐水分离</h3><p>加热让水化为蒸汽，盐留在加热槽。冷凝器把蒸汽转回淡水。</p><p>已发现材料 · 淡水、盐</p></div></div> :
+        <div className="journal-entry"><LockKeyhole /><div><h3>尚未发现可记录的流程</h3><p>完成盐水分离实验，图鉴会记下你的第一项发现。</p></div></div>}
+      {foundCopper && <div className="journal-entry"><Pickaxe /><div><h3>铜矿冶炼</h3><p>在熔炼台加热矿样，再把模型中的铜转入铸模冷却。</p><p>已发现材料 · 铜矿、煤、铜件</p></div></div>}
+    </dialog>
+  )
+}

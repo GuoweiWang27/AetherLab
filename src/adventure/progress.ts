@@ -35,7 +35,8 @@ export function fieldAction(stage: Stage, place: Place | undefined): { label: st
     }
   }
   if (place === 'pool') return stage === 'collect' ? { label: '采集盐水', next: 'process' } : { label: '观察盐水洼' }
-  return stage === 'cave' ? { label: '打开洞穴入口', next: 'complete' } : { label: '查看洞穴入口' }
+  if (stage === 'cave') return { label: '打开洞穴入口', next: 'complete' }
+  return { label: stage === 'complete' ? '进入洞穴' : '查看洞穴入口' }
 }
 
 const key = 'aetherlab.valley.v1'

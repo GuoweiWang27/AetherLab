@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { paintAvatar, paintTerrain, paintWaypoint } from './landscape'
+import { paintAvatar, paintWaypoint } from './landscape'
 import { mapHeight, mapWidth } from './progress'
-import type { Place } from './progress'
 
-export function ValleyMap({ x, facing, walking, cavePowered, caveOpen, target }: {
+export function TerrainMap({ x, facing, walking, wet = false, paint, label, target }: {
   x: number
   facing: -1 | 1
   walking: boolean
-  cavePowered: boolean
-  caveOpen: boolean
-  target: Place | null
+  wet?: boolean
+  paint: (context: CanvasRenderingContext2D) => void
+  label: string
+  target: { x: number; y: number } | null
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const terrain = useRef<HTMLCanvasElement | null>(null)
@@ -31,9 +31,9 @@ export function ValleyMap({ x, facing, walking, cavePowered, caveOpen, target }:
     background.width = mapWidth
     background.height = mapHeight
     const context = background.getContext('2d')
-    if (context) paintTerrain(context, cavePowered, caveOpen)
+    if (context) paint(context)
     terrain.current = background
-  }, [cavePowered, caveOpen])
+  }, [paint])
 
   useEffect(() => {
     const context = canvas.current?.getContext('2d')
@@ -42,10 +42,10 @@ export function ValleyMap({ x, facing, walking, cavePowered, caveOpen, target }:
     context.drawImage(terrain.current, -offset, 0)
     context.save()
     context.translate(-offset, 0)
-    if (target) paintWaypoint(context, target)
-    paintAvatar(context, x, facing, walking)
+    if (target) paintWaypoint(context, target.x, target.y)
+    paintAvatar(context, x, facing, walking, wet)
     context.restore()
-  }, [x, facing, walking, cavePowered, caveOpen, target, width])
+  }, [x, facing, walking, paint, target, wet, width])
 
-  return <canvas ref={canvas} className="valley-map" width={width} height={mapHeight} role="img" aria-label="河谷地图" />
+  return <canvas ref={canvas} className="valley-map" width={width} height={mapHeight} role="img" aria-label={label} />
 }
