@@ -24,3 +24,14 @@ test('fixed grid step', async ({ bench }) => {
   }).run()
   log(`${scene}: ${result.latency.mean.toFixed(3)} ms/step mean, ${result.latency.p99.toFixed(3)} ms p99`)
 })
+
+test('burning grid step', async ({ bench }) => {
+  const fireWorld = new World()
+  for (let y = 115; y <= 221; y += 14) {
+    fireWorld.stroke({ x: 80, y }, { x: 430, y }, 4, MaterialId.Wood)
+    fireWorld.stroke({ x: 80, y: y - 5 }, { x: 430, y: y - 5 }, 1, MaterialId.Fire)
+  }
+  const scene = `combustion ${fireWorld.width}×${fireWorld.height}, ${fireWorld.count} initial occupied cells`
+  const result = await bench(scene, () => fireWorld.step()).run()
+  log(`${scene}: ${result.latency.mean.toFixed(3)} ms/step mean, ${result.latency.p99.toFixed(3)} ms p99`)
+})

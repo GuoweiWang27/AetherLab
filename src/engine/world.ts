@@ -1,4 +1,5 @@
-import { MaterialId, materialRules } from './materials'
+import { MaterialId, materialRules, materials } from './materials'
+import { combustion, reactionsByNeighbor } from './reactions'
 
 export const worldSize = { width: 512, height: 288 } as const
 export const defaultSeed = 0xa37e2026
@@ -9,11 +10,14 @@ export interface Cell {
 }
 
 const liquidReach = 4
-const mobile = Uint8Array.from(Object.values(materialRules), ({ motion }) => Number(motion === 'powder' || motion === 'liquid'))
+const mobile = Uint8Array.from(materials, ({ motion }) => Number(motion !== 'empty' && motion !== 'static'))
+const hot = Uint8Array.from(materials, ({ code, fuel }) => Number(code === MaterialId.Fire || Boolean(fuel)))
 
 export class World {
   private readonly cells: Uint8Array
   private readonly updated: Uint32Array
+  private readonly lives: Uint8Array
+  private readonly neighbors = new Int32Array(4)
   private readonly seed: number
   private randomState: number
   private stamp = 0
@@ -21,6 +25,8 @@ export class World {
   private revisionValue = 0
   private particleCount = 0
   private mobileCount = 0
+  private timedCount = 0
+  private hotCount = 0
 
   constructor(readonly width: number = worldSize.width, readonly height: number = worldSize.height, seed = defaultSeed) {
     if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1) {
@@ -28,17 +34,26 @@ export class World {
     }
     this.cells = new Uint8Array(width * height)
     this.updated = new Uint32Array(this.cells.length)
+    this.lives = new Uint8Array(this.cells.length)
     this.seed = seed >>> 0 || defaultSeed
     this.randomState = this.seed
   }
 
   get data(): Readonly<Uint8Array> { return this.cells }
+  get lifetimes(): Readonly<Uint8Array> { return this.lives }
+  get hasFlames() { return this.hotCount !== 0 }
   get count() { return this.particleCount }
   get tick() { return this.tickValue }
   get revision() { return this.revisionValue }
 
   read(x: number, y: number): MaterialId | null {
     return this.contains(x, y) ? this.cells[y * this.width + x] as MaterialId : null
+  }
+
+  isBurning(x: number, y: number) {
+    if (!this.contains(x, y)) return false
+    const index = y * this.width + x
+    return Boolean(this.lives[index] && hot[this.cells[index] as MaterialId])
   }
 
   set(x: number, y: number, material: MaterialId) {
@@ -77,8 +92,11 @@ export class World {
   clear() {
     if (this.particleCount) {
       this.cells.fill(MaterialId.Air)
+      this.lives.fill(0)
       this.particleCount = 0
       this.mobileCount = 0
+      this.timedCount = 0
+      this.hotCount = 0
       this.revisionValue++
     }
     this.tickValue = 0
@@ -87,11 +105,11 @@ export class World {
 
   step() {
     this.tickValue++
-    if (this.mobileCount === 0) return
+    if (this.mobileCount === 0 && this.timedCount === 0) return
 
     this.stamp = ((this.stamp + 1) >>> 0) || 1
     if (this.stamp === 1) this.updated.fill(0)
-    let moved = false
+    let changed = this.timedCount > 0 && this.ageCells()
 
     for (let y = this.height - 1; y >= 0; y--) {
       const scan = this.direction()
@@ -108,13 +126,16 @@ export class World {
         const displaced = this.cells[target] as MaterialId
         this.cells[target] = material
         this.cells[index] = displaced
+        const displacedLife = this.lives[target] ?? 0
+        this.lives[target] = this.lives[index] ?? 0
+        this.lives[index] = displacedLife
         this.updated[target] = this.stamp
         if (displaced !== MaterialId.Air) this.updated[index] = this.stamp
-        moved = true
+        changed = true
       }
     }
 
-    if (moved) this.revisionValue++
+    if (changed) this.revisionValue++
   }
 
   private contains(x: number, y: number) {
@@ -124,22 +145,130 @@ export class World {
   private write(index: number, material: MaterialId) {
     const old = this.cells[index] as MaterialId
     if (old === material) return false
+    this.setLife(index, 0)
     this.cells[index] = material
+    const transient = materialRules[material].transient
+    if (transient) {
+      const variation = ((Math.imul(index + 1, 0x9e3779b1) ^ this.tickValue) >>> 0) % (transient.jitter + 1)
+      this.setLife(index, transient.ticks + variation)
+    }
     this.particleCount += Number(material !== MaterialId.Air) - Number(old !== MaterialId.Air)
     this.mobileCount += (mobile[material] ?? 0) - (mobile[old] ?? 0)
     return true
   }
 
-  private direction() {
+  private setLife(index: number, lifetime: number) {
+    const delta = Number(lifetime > 0) - Number((this.lives[index] ?? 0) > 0)
+    this.lives[index] = lifetime
+    this.timedCount += delta
+    if (hot[this.cells[index] as MaterialId]) this.hotCount += delta
+  }
+
+  private ageCells() {
+    let changed = false
+    for (let index = 0; index < this.cells.length; index++) {
+      const life = this.lives[index] ?? 0
+      if (!life || this.updated[index] === this.stamp) continue
+
+      const material = this.cells[index] as MaterialId
+      if (hot[material]) {
+        const result = this.reactHotCell(index, material)
+        if (result === 'quenched') {
+          changed = true
+          continue
+        }
+        if (result === 'changed') changed = true
+      }
+      if (life > 1) this.lives[index] = life - 1
+      else {
+        const rule = materialRules[material]
+        this.writeDuringStep(index, rule.fuel?.product ?? rule.transient?.product ?? MaterialId.Air)
+        changed = true
+      }
+    }
+    return changed
+  }
+
+  private writeDuringStep(index: number, material: MaterialId) {
+    if (this.write(index, material)) this.updated[index] = this.stamp
+  }
+
+  private reactHotCell(index: number, material: MaterialId) {
+    const x = index % this.width
+    const above = index >= this.width ? index - this.width : -1
+    this.neighbors[0] = above
+    this.neighbors[1] = x > 0 ? index - 1 : -1
+    this.neighbors[2] = x + 1 < this.width ? index + 1 : -1
+    this.neighbors[3] = index + this.width < this.cells.length ? index + this.width : -1
+
+    let oxygen = false
+    for (const neighbor of this.neighbors) {
+      if (neighbor < 0) continue
+      const action = reactionsByNeighbor[this.cells[neighbor] as MaterialId]?.action
+      if (action === 'extinguish') {
+        if (material === MaterialId.Fire) this.writeDuringStep(index, MaterialId.Smoke)
+        else {
+          this.setLife(index, 0)
+          this.updated[index] = this.stamp
+        }
+        return 'quenched'
+      }
+      if (action === 'oxidize') oxygen = true
+    }
+
+    let changed = false
+    for (const neighbor of this.neighbors) {
+      if (neighbor < 0) continue
+      const target = this.cells[neighbor] as MaterialId
+      const rule = reactionsByNeighbor[target]
+      if (!rule || rule.action === 'extinguish') continue
+      if (rule.action === 'ignite') {
+        const fuel = materialRules[target].fuel
+        const chance = rule.chance * (oxygen ? combustion.oxygenMultiplier : 1)
+        if (fuel && !this.lives[neighbor] && this.updated[neighbor] !== this.stamp && this.random() < chance) {
+          this.setLife(neighbor, fuel.ticks)
+          this.updated[neighbor] = this.stamp
+          changed = true
+        }
+      } else if (this.random() < rule.chance) {
+        this.writeDuringStep(neighbor, MaterialId.Air)
+        changed = true
+      }
+    }
+
+    if (above >= 0 && this.cells[above] === MaterialId.Air) {
+      const chance = this.random()
+      const burningFuel = materialRules[material].fuel
+      if (burningFuel && chance < combustion.flameFromFuel) {
+        this.writeDuringStep(above, MaterialId.Fire)
+        changed = true
+      } else if (chance < (burningFuel ? combustion.flameFromFuel + combustion.smokeFromFuel : combustion.smokeFromFlame)) {
+        this.writeDuringStep(above, MaterialId.Smoke)
+        changed = true
+      }
+    }
+    return changed ? 'changed' : 'stable'
+  }
+
+  private randomBits() {
     let value = this.randomState
     value ^= value << 13
     value ^= value >>> 17
     value ^= value << 5
     this.randomState = value
-    return value & 1 ? 1 : -1
+    return value
+  }
+
+  private random() {
+    return (this.randomBits() >>> 0) / 4294967296
+  }
+
+  private direction() {
+    return this.randomBits() & 1 ? 1 : -1
   }
 
   private destination(x: number, y: number, index: number, material: MaterialId) {
+    if (materialRules[material].motion === 'gas') return this.gasDestination(x, y, index, material)
     const down = y + 1 < this.height ? index + this.width : -1
     if (down >= 0 && this.canFallInto(material, down)) return down
 
@@ -161,9 +290,42 @@ export class World {
   private canFallInto(material: MaterialId, index: number) {
     const target = this.cells[index] as MaterialId
     if (target === MaterialId.Air) return true
-    return this.updated[index] !== this.stamp
-      && materialRules[target].motion === 'liquid'
-      && materialRules[material].density > materialRules[target].density
+    if (this.updated[index] === this.stamp) return false
+    const rule = materialRules[target]
+    return rule.motion === 'gas' || (rule.motion === 'liquid' && materialRules[material].density > rule.density)
+  }
+
+  private gasDestination(x: number, y: number, index: number, material: MaterialId) {
+    const { rise } = materialRules[material]
+    const direction = this.direction()
+    const chance = this.random()
+    if (rise === undefined && chance < 0.5) {
+      const nextY = y + direction
+      const next = index + direction * this.width
+      return nextY >= 0 && nextY < this.height && this.canGasEnter(material, next) ? next : -1
+    }
+    if (rise !== undefined && y > 0 && chance < rise) {
+      const above = index - this.width
+      if (this.canGasEnter(material, above)) return above
+      const outside = x + direction < 0 || x + direction >= this.width
+      if (!outside && this.canGasEnter(material, above + direction)) {
+        const aboveIsSolid = materialRules[this.cells[above] as MaterialId].motion === 'static'
+        const sideIsSolid = materialRules[this.cells[index + direction] as MaterialId].motion === 'static'
+        if (!(aboveIsSolid && sideIsSolid)) return above + direction
+      }
+    }
+    if (x + direction >= 0 && x + direction < this.width && this.canGasEnter(material, index + direction)) return index + direction
+    if (x - direction >= 0 && x - direction < this.width && this.canGasEnter(material, index - direction)) return index - direction
+    return -1
+  }
+
+  private canGasEnter(material: MaterialId, index: number) {
+    const target = this.cells[index] as MaterialId
+    return target === MaterialId.Air || (
+      this.updated[index] !== this.stamp
+      && materialRules[target].motion === 'gas'
+      && materialRules[material].density < materialRules[target].density
+    )
   }
 
   private liquidDestination(x: number, index: number, down: number, preferred: number) {
