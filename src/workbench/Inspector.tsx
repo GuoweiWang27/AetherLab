@@ -1,5 +1,4 @@
 import { Crosshair, PanelRightClose, SlidersHorizontal } from 'lucide-react'
-import { materialRules } from '../engine/materials'
 import type { Cell } from './canvas'
 import { MaterialSwatch } from './MaterialLibrary'
 import { categories } from './materials'
@@ -9,10 +8,11 @@ interface InspectorProps {
   material: Material
   point: Cell | null
   cellMaterial: Material | undefined
+  cellBurning: boolean
   onClose: () => void
 }
 
-export function Inspector({ material, point, cellMaterial, onClose }: InspectorProps) {
+export function Inspector({ material, point, cellMaterial, cellBurning, onClose }: InspectorProps) {
   const category = categories.find((item) => item.id === material.category)
 
   return (
@@ -34,7 +34,8 @@ export function Inspector({ material, point, cellMaterial, onClose }: InspectorP
             <div><dt>分类</dt><dd>{category?.name}</dd></div>
             <div><dt>默认物态</dt><dd>{material.state}</dd></div>
             <div><dt>材料颜色</dt><dd><i style={{ backgroundColor: material.color }} /> <code>{material.color.toUpperCase()}</code></dd></div>
-            <div><dt>模拟密度权重</dt><dd><code>{materialRules[material.code].density}</code></dd></div>
+            <div><dt>模拟密度权重</dt><dd><code>{material.density}</code></dd></div>
+            <div><dt>可燃性</dt><dd>{material.fuel ? '可引燃' : '—'}</dd></div>
           </dl>
           <p className="material-description">{material.description}</p>
         </section>
@@ -46,6 +47,7 @@ export function Inspector({ material, point, cellMaterial, onClose }: InspectorP
             <div><dt>Y</dt><dd>{point?.y ?? '—'}</dd></div>
           </dl>
           <p className="cell-note" data-testid="cell-material">当前格点：{cellMaterial?.name ?? '—'}</p>
+          {cellBurning && <p className="cell-burning">燃烧中</p>}
         </section>
       </div>
     </aside>

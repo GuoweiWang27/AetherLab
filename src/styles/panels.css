@@ -173,6 +173,18 @@
   box-shadow: none;
 }
 
+.swatch-oil > span {
+  transform: rotate(45deg);
+  border-radius: 1px 7px 7px;
+  box-shadow: none;
+}
+
+.swatch-wood > span { transform: none; background: repeating-linear-gradient(110deg, currentColor 0 3px, transparent 3px 4px); }
+.swatch-glass > span { background: transparent; border: 1px solid currentColor; box-shadow: none; transform: rotate(45deg); }
+.swatch-ash > span { background: radial-gradient(circle, currentColor 1px, transparent 1.5px) 0 0 / 4px 4px; box-shadow: none; transform: none; }
+.swatch-fire > span { border-radius: 55% 6% 48% 48%; transform: rotate(-34deg); box-shadow: none; }
+.swatch-smoke > span, .swatch-oxygen > span { border-radius: 50%; opacity: 0.74; box-shadow: none; }
+
 .material-swatch-large { width: 50px; height: 50px; border-radius: 10px; }
 .material-swatch-large > span { scale: 1.45; }
 
@@ -242,6 +254,7 @@
 
 .coordinate-grid dt { color: var(--accent); }
 .cell-note { color: var(--subdued); }
+.cell-burning { margin-top: 7px; color: #ffb370; font-size: 12px; }
 
 .settings-dialog {
   width: min(410px, calc(100vw - 28px));

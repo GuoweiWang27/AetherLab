@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Activity, CircleHelp, Crosshair, Layers3 } from 'lucide-react'
 import packageInfo from '../../package.json' with { type: 'json' }
-import { MaterialId } from '../engine/materials'
+import { MaterialId, materialRules } from '../engine/materials'
 import type { Cell } from '../workbench/canvas'
 import { CanvasPanel } from '../workbench/CanvasPanel'
 import { Inspector } from '../workbench/Inspector'
 import { MaterialLibrary } from '../workbench/MaterialLibrary'
-import { materials, materialsByCode } from '../workbench/materials'
 import type { Material } from '../workbench/materials'
 import { loadPreferences, savePreferences } from '../workbench/preferences'
 import type { Preferences } from '../workbench/preferences'
@@ -17,7 +16,7 @@ import { brush, tools } from '../workbench/tools'
 import type { Tool } from '../workbench/tools'
 import { useSandbox } from '../workbench/useSandbox'
 
-const defaultMaterial = materials.find(({ id }) => id === 'sand') ?? materials[0]
+const defaultMaterial = materialRules[MaterialId.Sand]
 
 export function App() {
   const [material, setMaterial] = useState<Material>(defaultMaterial)
@@ -35,7 +34,8 @@ export function App() {
   const sandbox = useSandbox()
   const { toggleRunning, metrics } = sandbox
   const cellCode = point && sandbox.world.read(point.x, point.y)
-  const cellMaterial = cellCode === null ? undefined : materialsByCode.get(cellCode)
+  const cellMaterial = cellCode === null ? undefined : materialRules[cellCode]
+  const cellBurning = point !== null && sandbox.world.isBurning(point.x, point.y)
 
   useEffect(() => savePreferences(settings), [settings])
 
@@ -126,7 +126,7 @@ export function App() {
           onGrid={() => setSettings((current) => ({ ...current, grid: !current.grid }))}
         />
         <div className="inspector-slot" hidden={!inspectorOpen}>
-          <Inspector material={material} point={point} cellMaterial={cellMaterial} onClose={() => setInspectorOpen(false)} />
+          <Inspector material={material} point={point} cellMaterial={cellMaterial} cellBurning={cellBurning} onClose={() => setInspectorOpen(false)} />
         </div>
       </div>
 
