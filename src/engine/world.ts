@@ -4,8 +4,34 @@ import { solid, SolidGravity } from './solidGravity'
 import { ambientTemperature, phaseCapable, phaseTransition, ThermalField } from './thermal'
 import { chemicalSources, matchChemistry, minimumReactionTemperatures } from './chemistry'
 import { ReactionActivity } from './reactionActivity'
+import type { ReactionSnapshot } from './reactionActivity'
 import { Stirring } from './stirring'
 import { diffuseSalt, initialSalt, isAqueous, saltCapacity } from './solution'
+
+export interface CellState {
+  material: MaterialId
+  temperature: number
+  lifetime: number
+  salt: number
+}
+
+export interface WorldSnapshot {
+  width: number
+  height: number
+  seed: number
+  randomState: number
+  tick: number
+  gravityDirty: boolean
+  looseSupport: boolean
+  pendingPhase: boolean
+  stirringPhase: number
+  cells: Uint8Array
+  temperatures: Float32Array
+  lives: Uint8Array
+  salt: Uint16Array
+  stirredUntil: Uint32Array
+  activity: ReactionSnapshot
+}
 
 export const worldSize = { width: 512, height: 288 } as const
 export const defaultSeed = 0xa37e2026
@@ -35,7 +61,7 @@ export class World {
   private gravityDirty = false
   private looseSupport = false
   private readonly neighbors = new Int32Array(4)
-  private readonly seed: number
+  private seed: number
   private randomState: number
   private stamp = 0
   private tickValue = 0
@@ -71,6 +97,55 @@ export class World {
   get count() { return this.particleCount }
   get tick() { return this.tickValue }
   get revision() { return this.revisionValue }
+
+  snapshot(): WorldSnapshot {
+    return {
+      width: this.width, height: this.height, seed: this.seed, randomState: this.randomState,
+      tick: this.tickValue, gravityDirty: this.gravityDirty, looseSupport: this.looseSupport,
+      pendingPhase: this.checkedTemperature !== this.heat.revision, stirringPhase: this.stirring.phase,
+      cells: this.cells.slice(), temperatures: this.heat.values.slice(), lives: this.lives.slice(),
+      salt: this.salt.slice(), stirredUntil: this.stirring.until.slice(), activity: this.activity.snapshot(),
+    }
+  }
+
+  restore(state: WorldSnapshot) {
+    if (state.width !== this.width || state.height !== this.height) throw new Error('存档画布尺寸不匹配。')
+    this.clear()
+    this.seed = state.seed
+    for (let index = 0; index < this.cells.length; index++) {
+      const material = state.cells[index] as MaterialId
+      if (material !== MaterialId.Air) this.write(index, material, true)
+      this.heat.set(index, state.temperatures[index]!)
+      this.setLife(index, state.lives[index]!)
+    }
+    this.salt.set(state.salt)
+    this.stirring.restore(state.stirredUntil, state.stirringPhase)
+    this.activity.restore(state.activity)
+    this.tickValue = state.tick
+    this.randomState = state.randomState
+    this.gravityDirty = state.gravityDirty
+    this.looseSupport = state.looseSupport
+    this.checkedTemperature = state.pendingPhase ? -1 : this.heat.revision
+    this.stamp = 0
+    this.revisionValue++
+  }
+
+  cellState(x: number, y: number): CellState | null {
+    if (!this.contains(x, y)) return null
+    const index = y * this.width + x
+    return { material: this.cells[index] as MaterialId, temperature: this.heat.values[index]!, lifetime: this.lives[index]!, salt: this.salt[index]! }
+  }
+
+  placeCell(x: number, y: number, state: CellState) {
+    if (!this.contains(x, y)) return
+    const index = y * this.width + x
+    this.write(index, state.material, true)
+    this.heat.set(index, state.temperature)
+    this.setLife(index, state.lifetime)
+    this.salt[index] = state.salt
+    this.stirring.until[index] = 0
+    this.revisionValue++
+  }
 
   read(x: number, y: number): MaterialId | null {
     return this.contains(x, y) ? this.cells[y * this.width + x] as MaterialId : null

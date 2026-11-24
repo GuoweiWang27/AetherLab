@@ -15,6 +15,13 @@ export interface ReactionEvent {
   stirred: boolean
 }
 
+export interface ReactionSnapshot {
+  total: number
+  events: ReactionEvent[]
+  marks: Uint32Array
+  codes: Uint8Array
+}
+
 export class ReactionActivity {
   private readonly marks: Uint32Array
   private readonly codes: Uint8Array
@@ -49,6 +56,19 @@ export class ReactionActivity {
 
   get markedTicks(): Readonly<Uint32Array> { return this.marks }
   get markedKinds(): Readonly<Uint8Array> { return this.codes }
+
+  snapshot(): ReactionSnapshot {
+    return { total: this.total, events: this.recent(), marks: this.marks.slice(), codes: this.codes.slice() }
+  }
+
+  restore(state: ReactionSnapshot) {
+    this.history.fill(undefined)
+    for (const event of state.events) this.history[(event.sequence - 1) % reactionHistoryLimit] = { ...event }
+    this.marks.set(state.marks)
+    this.codes.set(state.codes)
+    this.total = state.total
+    this.newestTick = state.events[0]?.tick ?? -Infinity
+  }
 
   clear() {
     if (!this.total) return

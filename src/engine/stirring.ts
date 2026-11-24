@@ -21,6 +21,13 @@ export class Stirring {
     this.pass = 0
   }
 
+  get phase() { return this.pass & 7 }
+
+  restore(until: Uint32Array, phase: number) {
+    this.until.set(until)
+    this.pass = phase
+  }
+
   brush(cells: Uint8Array, tick: number, swap: (first: number, second: number) => void) {
     const phase = this.pass++ & 7
     const xParity = phase & 1
