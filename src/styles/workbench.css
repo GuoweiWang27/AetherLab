@@ -275,6 +275,36 @@ kbd {
 
 .canvas-frame .tool-canvas { touch-action: none; }
 
+.thermal-frame .thermal-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(circle, #d0ecf34c 0.7px, transparent 1px);
+  background-size: 3.125% 5.5556%;
+}
+
+.thermal-legend {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 15px;
+  padding: 9px 15px;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  color: var(--text);
+  font-size: 11px;
+}
+
+.thermal-legend strong span { color: var(--muted); }
+.thermal-gradient { height: 8px; border-radius: 4px; }
+.thermal-ticks {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  margin-top: 4px;
+  font: 10px var(--font-mono);
+}
+
 .axis {
   position: absolute;
   display: flex;

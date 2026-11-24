@@ -43,7 +43,7 @@ export function ClearWorldDialog({ dialogRef, onClear }: { dialogRef: RefObject<
           <h2 id="clear-world-title"><Trash2 /> 清空世界</h2>
           <button type="submit" value="cancel" className="icon-button" aria-label="关闭清空确认"><X /></button>
         </div>
-        <p className="clear-description">画布上的所有材料都会被擦除。</p>
+        <p className="clear-description">清除所有材料，并将画布温度恢复至室温。</p>
         <div className="dialog-actions">
           <button type="submit" value="cancel" autoFocus>取消</button>
           <button type="submit" value="clear" className="confirm-clear">确认清空</button>

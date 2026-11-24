@@ -1,5 +1,7 @@
 import type { World } from '../engine/world'
 import { MaterialId, materials } from '../engine/materials'
+import { minimumTemperature } from '../engine/thermal'
+import { thermalPixels } from './thermalPalette'
 
 const shades = [1, 0.88, 0.95, 1.06] as const
 const paletteBytes = new Uint8ClampedArray((Math.max(...materials.map(({ code }) => code)) + 1) * shades.length * 4)
@@ -22,7 +24,7 @@ for (const { code, color, opacity = 1 } of materials) {
   })
 }
 
-export function createWorldRenderer(canvas: HTMLCanvasElement, world: World) {
+export function createWorldRenderer(canvas: HTMLCanvasElement, world: World, thermalView: boolean) {
   const context = canvas.getContext('2d')
   if (!context) return () => {}
 
@@ -30,6 +32,18 @@ export function createWorldRenderer(canvas: HTMLCanvasElement, world: World) {
   const pixels = new Uint32Array(image.data.buffer)
   let rendered = -1
   let renderedPhase = -1
+
+  if (thermalView) {
+    return () => {
+      if (rendered === world.thermalRevision) return
+      const temperatures = world.temperatures
+      for (let index = 0; index < temperatures.length; index++) {
+        pixels[index] = thermalPixels[Math.round(temperatures[index]!) - minimumTemperature] ?? 0
+      }
+      context.putImageData(image, 0, 0)
+      rendered = world.thermalRevision
+    }
+  }
 
   return () => {
     const phase = world.hasFlames ? world.tick >>> 2 : -1

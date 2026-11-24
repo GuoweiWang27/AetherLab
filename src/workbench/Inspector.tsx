@@ -1,4 +1,5 @@
 import { Crosshair, PanelRightClose, SlidersHorizontal } from 'lucide-react'
+import { ambientTemperature } from '../engine/thermal'
 import type { Cell } from './canvas'
 import { MaterialSwatch } from './MaterialLibrary'
 import { categories } from './materials'
@@ -9,10 +10,11 @@ interface InspectorProps {
   point: Cell | null
   cellMaterial: Material | undefined
   cellBurning: boolean
+  cellTemperature: number | null
   onClose: () => void
 }
 
-export function Inspector({ material, point, cellMaterial, cellBurning, onClose }: InspectorProps) {
+export function Inspector({ material, point, cellMaterial, cellBurning, cellTemperature, onClose }: InspectorProps) {
   const category = categories.find((item) => item.id === material.category)
 
   return (
@@ -35,6 +37,7 @@ export function Inspector({ material, point, cellMaterial, cellBurning, onClose 
             <div><dt>默认物态</dt><dd>{material.state}</dd></div>
             <div><dt>材料颜色</dt><dd><i style={{ backgroundColor: material.color }} /> <code>{material.color.toUpperCase()}</code></dd></div>
             <div><dt>模拟密度权重</dt><dd><code>{material.density}</code></dd></div>
+            <div><dt>初始温度</dt><dd><code>{material.defaultTemperature ?? ambientTemperature} °C</code></dd></div>
             <div><dt>可燃性</dt><dd>{material.fuel ? '可引燃' : '—'}</dd></div>
           </dl>
           <p className="material-description">{material.description}</p>
@@ -47,6 +50,7 @@ export function Inspector({ material, point, cellMaterial, cellBurning, onClose 
             <div><dt>Y</dt><dd>{point?.y ?? '—'}</dd></div>
           </dl>
           <p className="cell-note" data-testid="cell-material">当前格点：{cellMaterial?.name ?? '—'}</p>
+          <p className="cell-note">实时温度 <code data-testid="cell-temperature">{cellTemperature === null ? '—' : `${cellTemperature.toFixed(1)} °C`}</code></p>
           {cellBurning && <p className="cell-burning">燃烧中</p>}
         </section>
       </div>

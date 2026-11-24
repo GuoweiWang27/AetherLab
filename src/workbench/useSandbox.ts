@@ -2,25 +2,36 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { SimulationClock } from '../engine/clock'
 import type { SimulationSpeed } from '../engine/clock'
 import type { MaterialId } from '../engine/materials'
+import { brushHeat } from '../engine/thermal'
 import { World } from '../engine/world'
 import type { Cell } from '../engine/world'
 import { createWorldRenderer } from '../rendering/worldRenderer'
 
 const sampleMilliseconds = 500
+type BrushEffect = MaterialId | 'heat' | 'cool'
+
+function applyBrush(world: World, from: Cell, to: Cell, radius: number, effect: BrushEffect) {
+  if (effect === 'heat' || effect === 'cool') {
+    world.heatStroke(from, to, radius, effect === 'heat' ? brushHeat : -brushHeat)
+  } else {
+    world.stroke(from, to, radius, effect)
+  }
+}
 
 export function useSandbox() {
   const [world] = useState(() => new World())
   const [running, setRunning] = useState(true)
   const [speed, setSpeed] = useState<SimulationSpeed>(1)
+  const [thermalView, setThermalView] = useState(false)
   const [metrics, setMetrics] = useState({ fps: null as number | null, tps: null as number | null, count: 0, tick: 0 })
   const canvas = useRef<HTMLCanvasElement>(null)
-  const heldBrush = useRef<{ point: Cell; radius: number; material: MaterialId } | null>(null)
+  const heldBrush = useRef<{ point: Cell; radius: number; effect: BrushEffect } | null>(null)
 
   useEffect(() => {
     const surface = canvas.current
     if (!surface) return
 
-    const draw = createWorldRenderer(surface, world)
+    const draw = createWorldRenderer(surface, world, thermalView)
     const clock = new SimulationClock()
     let previousTime: number | null = null
     let sampleStart: number | null = null
@@ -42,7 +53,7 @@ export function useSandbox() {
         const due = clock.advance(now - previousTime, speed)
         const held = heldBrush.current
         for (let index = 0; index < due; index++) {
-          if (held) world.stroke(held.point, held.point, held.radius, held.material)
+          if (held) applyBrush(world, held.point, held.point, held.radius, held.effect)
           world.step()
         }
         ticks += due
@@ -73,7 +84,7 @@ export function useSandbox() {
       cancelAnimationFrame(frameId)
       document.removeEventListener('visibilitychange', resetTiming)
     }
-  }, [world, running, speed])
+  }, [world, running, speed, thermalView])
 
   const publishWorld = useCallback(() => {
     setMetrics((previous) => ({ ...previous, count: world.count, tick: world.tick }))
@@ -84,11 +95,12 @@ export function useSandbox() {
     publishWorld()
   }, [publishWorld])
 
-  function stroke(from: Cell, to: Cell, radius: number, material: MaterialId) {
-    heldBrush.current = { point: to, radius, material }
+  function stroke(from: Cell, to: Cell, radius: number, effect: BrushEffect) {
+    heldBrush.current = { point: to, radius, effect }
     const revision = world.revision
-    world.stroke(from, to, radius, material)
-    if (world.revision !== revision) publishWorld()
+    const thermalRevision = world.thermalRevision
+    applyBrush(world, from, to, radius, effect)
+    if (world.revision !== revision || world.thermalRevision !== thermalRevision) publishWorld()
   }
 
   function releaseBrush() {
@@ -107,5 +119,5 @@ export function useSandbox() {
     publishWorld()
   }
 
-  return { world, canvas, metrics, running, toggleRunning, speed, setSpeed, stroke, releaseBrush, step, clear }
+  return { world, canvas, metrics, running, toggleRunning, speed, setSpeed, thermalView, setThermalView, stroke, releaseBrush, step, clear }
 }

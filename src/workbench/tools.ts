@@ -1,8 +1,10 @@
-import { Crosshair, Eraser, Pencil } from 'lucide-react'
+import { Crosshair, Eraser, Pencil, ThermometerSnowflake, ThermometerSun } from 'lucide-react'
 
 export const tools = {
   brush: { label: '画笔', shortcut: 'B', icon: Pencil },
   eraser: { label: '橡皮', shortcut: 'E', icon: Eraser },
+  heat: { label: '加热', shortcut: 'H', icon: ThermometerSun },
+  cool: { label: '冷却', shortcut: 'C', icon: ThermometerSnowflake },
   inspect: { label: '检查', shortcut: 'I', icon: Crosshair },
 } as const
 

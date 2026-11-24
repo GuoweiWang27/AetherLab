@@ -36,6 +36,7 @@ export function App() {
   const cellCode = point && sandbox.world.read(point.x, point.y)
   const cellMaterial = cellCode === null ? undefined : materialRules[cellCode]
   const cellBurning = point !== null && sandbox.world.isBurning(point.x, point.y)
+  const cellTemperature = point && sandbox.world.readTemperature(point.x, point.y)
 
   useEffect(() => savePreferences(settings), [settings])
 
@@ -48,6 +49,8 @@ export function App() {
       if (shortcut === tools.brush.shortcut) setTool('brush')
       if (shortcut === tools.eraser.shortcut) setTool('eraser')
       if (shortcut === tools.inspect.shortcut) setTool('inspect')
+      if (shortcut === tools.heat.shortcut) setTool('heat')
+      if (shortcut === tools.cool.shortcut) setTool('cool')
       if (event.code === 'Space' && !(target instanceof HTMLElement && target.closest('button'))) {
         event.preventDefault()
         if (!event.repeat) toggleRunning()
@@ -107,26 +110,28 @@ export function App() {
           simulation={{
             running: sandbox.running,
             speed: sandbox.speed,
-            hasParticles: metrics.count > 0,
+            hasParticles: metrics.count > 0 || sandbox.world.hasTemperatureChanges,
             onToggle: toggleRunning,
             onStep: sandbox.step,
             onSpeed: sandbox.setSpeed,
             onClear: () => clearDialog.current?.showModal(),
           }}
           activeTool={tool}
-          color={material.color}
+          color={tool === 'heat' ? '#ff9d6a' : tool === 'cool' ? '#79bfff' : material.color}
           radius={radius}
           point={point}
           settings={settings}
           onPoint={trackPoint}
-          onStroke={(from, to, erase) => sandbox.stroke(from, to, radius, erase ? MaterialId.Air : material.code)}
+          onStroke={(from, to, erase) => sandbox.stroke(from, to, radius, erase ? MaterialId.Air : tool === 'heat' || tool === 'cool' ? tool : material.code)}
           onReleaseBrush={sandbox.releaseBrush}
           onTool={setTool}
           onRadius={setRadius}
           onGrid={() => setSettings((current) => ({ ...current, grid: !current.grid }))}
+          thermalView={sandbox.thermalView}
+          onThermal={() => sandbox.setThermalView((current) => !current)}
         />
         <div className="inspector-slot" hidden={!inspectorOpen}>
-          <Inspector material={material} point={point} cellMaterial={cellMaterial} cellBurning={cellBurning} onClose={() => setInspectorOpen(false)} />
+          <Inspector material={material} point={point} cellMaterial={cellMaterial} cellBurning={cellBurning} cellTemperature={cellTemperature} onClose={() => setInspectorOpen(false)} />
         </div>
       </div>
 

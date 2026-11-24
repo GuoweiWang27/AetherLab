@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { PointerEvent, RefObject } from 'react'
-import { Crosshair, Grid3X3, Scan } from 'lucide-react'
+import { Crosshair, Grid3X3, Scan, Thermometer } from 'lucide-react'
+import { thermalStops } from '../rendering/thermalPalette'
 import { toCell, worldSize } from './canvas'
 import type { Cell } from './canvas'
 import type { Preferences } from './preferences'
@@ -23,6 +24,8 @@ interface CanvasPanelProps {
   onTool: (tool: Tool) => void
   onRadius: (radius: number) => void
   onGrid: () => void
+  thermalView: boolean
+  onThermal: () => void
 }
 
 const axisX = [0, 128, 256, 384, worldSize.width - 1]
@@ -49,7 +52,8 @@ function CanvasTools({ activeTool, color, radius, point, onPoint, onStroke, onRe
       const y = point.y + 0.5
       context.lineWidth = 0.85
       context.setLineDash([])
-      context.strokeStyle = activeTool === 'brush' ? color : '#b7d9df'
+      const paint = activeTool !== 'eraser' && activeTool !== 'inspect'
+      context.strokeStyle = paint ? color : '#b7d9df'
 
       if (activeTool === 'inspect') {
         context.strokeRect(point.x, point.y, 1, 1)
@@ -57,7 +61,7 @@ function CanvasTools({ activeTool, color, radius, point, onPoint, onStroke, onRe
         if (activeTool === 'eraser') context.setLineDash([2, 1.5])
         context.beginPath()
         context.arc(x, y, radius, 0, 2 * Math.PI)
-        if (activeTool === 'brush') {
+        if (paint) {
           context.fillStyle = color
           context.globalAlpha = 0.16
           context.fill()
@@ -159,7 +163,7 @@ function CanvasTools({ activeTool, color, radius, point, onPoint, onStroke, onRe
 
 export function CanvasPanel({
   worldCanvas, simulation, activeTool, color, radius, point, settings,
-  onPoint, onStroke, onReleaseBrush, onTool, onRadius, onGrid,
+  onPoint, onStroke, onReleaseBrush, onTool, onRadius, onGrid, thermalView, onThermal,
 }: CanvasPanelProps) {
   return (
     <main className="canvas-panel" aria-labelledby="canvas-title">
@@ -170,6 +174,9 @@ export function CanvasPanel({
           <span className="canvas-size">{worldSize.width} × {worldSize.height}</span>
           <button type="button" className="icon-button grid-button" aria-label="显示网格" title="显示网格" aria-pressed={settings.grid} onClick={onGrid}>
             <Grid3X3 />
+          </button>
+          <button type="button" className="icon-button grid-button" aria-label="热成像" title="切换热成像" aria-pressed={thermalView} onClick={onThermal}>
+            <Thermometer />
           </button>
         </div>
       </div>
@@ -184,8 +191,9 @@ export function CanvasPanel({
               <div className="axis axis-y" aria-hidden="true">{axisY.map((value) => <span key={value}>{value}</span>)}</div>
             </>
           )}
-          <div className={`canvas-frame${settings.grid ? ' canvas-grid' : ''}`}>
+          <div className={`canvas-frame${settings.grid ? ' canvas-grid' : ''}${thermalView ? ' thermal-frame' : ''}`}>
             <canvas ref={worldCanvas} width={worldSize.width} height={worldSize.height} className="world-canvas" data-testid="world-pixels" aria-hidden="true" />
+            {thermalView && settings.grid && <div className="thermal-grid" aria-hidden="true" />}
             <CanvasTools activeTool={activeTool} color={color} radius={radius} point={point} onPoint={onPoint} onStroke={onStroke} onReleaseBrush={onReleaseBrush} />
             {!point && !simulation.hasParticles && (
               <div className="canvas-hint" aria-hidden="true">
@@ -199,6 +207,15 @@ export function CanvasPanel({
           </div>
         </div>
       </div>
+      {thermalView && (
+        <div className="thermal-legend" aria-label="热成像温度色标">
+          <strong>温度 <span>°C</span></strong>
+          <div>
+            <div className="thermal-gradient" style={{ backgroundImage: `linear-gradient(to right, ${thermalStops.map(({ color }) => color).join(', ')})` }} />
+            <div className="thermal-ticks">{thermalStops.map(({ value }) => <span key={value}>{value}</span>)}</div>
+          </div>
+        </div>
+      )}
     </main>
   )
 }
