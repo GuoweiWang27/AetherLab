@@ -1,0 +1,52 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, "Microsoft YaHei", sans-serif;
+  --surface: #111521;
+  --text: #eef2f8;
+  --muted: #a6b3c5;
+  --accent: #8ed6e8;
+  background: var(--surface);
+  color: var(--text);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.startup {
+  min-block-size: 100vh;
+  display: grid;
+  place-items: center;
+  padding: clamp(1.25rem, 5vw, 4rem);
+}
+
+.startup-content {
+  inline-size: min(100%, 44rem);
+}
+
+.startup-version {
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+h1 {
+  font-size: clamp(2rem, 7vw, 4.5rem);
+  line-height: 1.1;
+  margin-block: 0.5rem 1rem;
+}
+
+h1 span {
+  display: block;
+  font-size: 0.5em;
+  margin-block-start: 0.4em;
+}
+
+p {
+  color: var(--muted);
+  line-height: 1.6;
+}
