@@ -4,6 +4,8 @@
 
 Vite 从 `index.html` 加载 `src/main.tsx`。React 将 `App` 挂载到页面，`App` 从 `package.json` 读取版本，基础样式由 CSS 自定义属性提供。Vite 开发和生产预览服务器绑定 IPv4 回环地址。Vitest 测试组件输出，Playwright 访问生产构建。
 
+离线构建复用同一 HTML 模板和应用入口，将 Vite 生成的脚本与样式通过 data URL 写入根目录的 `AetherLab.html`。该文件由构建生成并由 Git 忽略。Playwright 将它单独复制到另一目录，从 `file://` 在断网模式验证。
+
 ## 后续扩展边界
 
 - Phase 1 将工作台布局、交互状态和画布接入应用层。

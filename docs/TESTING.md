@@ -7,9 +7,10 @@
 | `npm run lint` | JavaScript、TypeScript 与 React Hooks 规则 |
 | `npm run typecheck` | 应用、配置和测试类型检查 |
 | `npm test` | Vitest 组件输出和版本显示测试 |
-| `npm run build` | 类型检查和 Vite 生产打包 |
+| `npm run build` | 类型检查、Vite 生产打包和离线 HTML |
+| `npm run build:offline` | 单独生成根目录的 `AetherLab.html` |
 | `npm run check` | Lint、单元测试、类型检查与构建 |
-| `npm run test:e2e` | 用实际浏览器访问已构建的生产预览 |
+| `npm run test:e2e` | 用实际浏览器访问生产预览，并断网打开独立 HTML 文件 |
 
 先运行 `npm run build`。安装 Playwright Chromium 用 `npx playwright install chromium`。也可使用现有 Edge，在 PowerShell 执行 `$env:AETHERLAB_BROWSER_CHANNEL = 'msedge'` 后运行浏览器测试。运行前释放 4173 端口，Playwright 会自行启动和关闭预览服务器。
 

@@ -1,5 +1,7 @@
 node_modules/
 dist/
+/AetherLab.html
+/.AetherLab-*.tmp
 build/
 coverage/
 .vite/

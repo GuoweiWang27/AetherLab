@@ -35,6 +35,8 @@ exit /b %errorlevel%
 node --version
 call npm.cmd --version
 call npm.cmd ci
+if not "%errorlevel%"=="0" exit /b %errorlevel%
+call npm.cmd run build:offline
 exit /b %errorlevel%
 
 :check_tools
