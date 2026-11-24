@@ -35,3 +35,15 @@ test('burning grid step', async ({ bench }) => {
   const result = await bench(scene, () => fireWorld.step()).run()
   log(`${scene}: ${result.latency.mean.toFixed(3)} ms/step mean, ${result.latency.p99.toFixed(3)} ms p99`)
 })
+
+test('thermal grid step', async ({ bench }) => {
+  const thermalWorld = new World()
+  thermalWorld.stroke({ x: 31, y: 282 }, { x: 478, y: 282 }, 6, MaterialId.Glass)
+  thermalWorld.stroke({ x: 62, y: 214 }, { x: 185, y: 214 }, 23, MaterialId.Lava)
+  thermalWorld.stroke({ x: 221, y: 214 }, { x: 343, y: 214 }, 23, MaterialId.Ice)
+  thermalWorld.stroke({ x: 104, y: 150 }, { x: 447, y: 150 }, 18, MaterialId.Water)
+  thermalWorld.heatStroke({ x: 305, y: 150 }, { x: 420, y: 150 }, 22, 150)
+  const scene = `thermal ${thermalWorld.width}×${thermalWorld.height}, ${thermalWorld.count} initial occupied cells`
+  const result = await bench(scene, () => thermalWorld.step()).run()
+  log(`${scene}: ${result.latency.mean.toFixed(3)} ms/step mean, ${result.latency.p99.toFixed(3)} ms p99`)
+})

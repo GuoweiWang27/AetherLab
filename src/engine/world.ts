@@ -1,6 +1,7 @@
 import { MaterialId, materialRules, materials } from './materials'
 import { combustion, reactionsByNeighbor } from './reactions'
 import { solid, SolidGravity } from './solidGravity'
+import { ambientTemperature, phaseCapable, phaseProduct, ThermalField } from './thermal'
 
 export const worldSize = { width: 512, height: 288 } as const
 export const defaultSeed = 0xa37e2026
@@ -19,6 +20,8 @@ export class World {
   private readonly updated: Uint32Array
   private readonly lives: Uint8Array
   private readonly gravity: SolidGravity
+  private readonly heat: ThermalField
+  private checkedTemperature = -1
   private solidCount = 0
   private gravityDirty = false
   private looseSupport = false
@@ -41,12 +44,16 @@ export class World {
     this.updated = new Uint32Array(this.cells.length)
     this.lives = new Uint8Array(this.cells.length)
     this.gravity = new SolidGravity(width, this.cells)
+    this.heat = new ThermalField(width, this.cells.length)
     this.seed = seed >>> 0 || defaultSeed
     this.randomState = this.seed
   }
 
   get data(): Readonly<Uint8Array> { return this.cells }
   get lifetimes(): Readonly<Uint8Array> { return this.lives }
+  get temperatures(): Readonly<Float32Array> { return this.heat.values }
+  get thermalRevision() { return this.heat.revision }
+  get hasTemperatureChanges() { return this.heat.active }
   get hasFlames() { return this.hotCount !== 0 }
   get count() { return this.particleCount }
   get tick() { return this.tickValue }
@@ -54,6 +61,14 @@ export class World {
 
   read(x: number, y: number): MaterialId | null {
     return this.contains(x, y) ? this.cells[y * this.width + x] as MaterialId : null
+  }
+
+  readTemperature(x: number, y: number): number | null {
+    return this.contains(x, y) ? this.heat.values[y * this.width + x]! : null
+  }
+
+  setTemperature(x: number, y: number, value: number) {
+    if (this.contains(x, y)) this.heat.set(y * this.width + x, value)
   }
 
   isBurning(x: number, y: number) {
@@ -67,6 +82,18 @@ export class World {
   }
 
   stroke(from: Cell, to: Cell, radius: number, material: MaterialId) {
+    const changed = this.applyStroke(from, to, radius, (index) => {
+      if (material !== MaterialId.Air && this.cells[index] !== MaterialId.Air) return false
+      return this.write(index, material)
+    })
+    if (changed) this.revisionValue++
+  }
+
+  heatStroke(from: Cell, to: Cell, radius: number, difference: number) {
+    return this.applyStroke(from, to, radius, (index) => this.heat.set(index, this.heat.values[index]! + difference))
+  }
+
+  private applyStroke(from: Cell, to: Cell, radius: number, apply: (index: number) => boolean) {
     const left = Math.max(0, Math.floor(Math.min(from.x, to.x) - radius))
     const right = Math.min(this.width - 1, Math.ceil(Math.max(from.x, to.x) + radius))
     const top = Math.max(0, Math.floor(Math.min(from.y, to.y) - radius))
@@ -80,22 +107,22 @@ export class World {
     for (let y = top; y <= bottom; y++) {
       for (let x = left; x <= right; x++) {
         const index = y * this.width + x
-        if (material !== MaterialId.Air && this.cells[index] !== MaterialId.Air) continue
         const offsetX = x - from.x
         const offsetY = y - from.y
         const fraction = Math.min(1, Math.max(0, (offsetX * dx + offsetY * dy) / lengthSquared))
         const distanceX = offsetX - dx * fraction
         const distanceY = offsetY - dy * fraction
-        if (distanceX * distanceX + distanceY * distanceY <= radiusSquared && this.write(index, material)) {
+        if (distanceX * distanceX + distanceY * distanceY <= radiusSquared && apply(index)) {
           changed = true
         }
       }
     }
 
-    if (changed) this.revisionValue++
+    return changed
   }
 
   clear() {
+    this.heat.clear()
     if (this.particleCount) {
       this.cells.fill(MaterialId.Air)
       this.lives.fill(0)
@@ -114,7 +141,7 @@ export class World {
 
   step() {
     this.tickValue++
-    if (this.mobileCount === 0 && this.timedCount === 0 && !this.gravityDirty) return
+    if (this.mobileCount === 0 && this.timedCount === 0 && !this.gravityDirty && !this.heat.active) return
 
     this.stamp = ((this.stamp + 1) >>> 0) || 1
     if (this.stamp === 1) this.updated.fill(0)
@@ -145,7 +172,28 @@ export class World {
     }
 
     if (this.looseSupport && mobileMoved) this.gravityDirty = true
+    if (!(this.tickValue & 1)) this.heat.diffuse(this.cells)
+    if (this.heat.active && this.checkedTemperature !== this.heat.revision) {
+      this.checkedTemperature = this.heat.revision
+      const phaseChanged = this.changePhases()
+      changed ||= phaseChanged
+    }
     if (changed || mobileMoved) this.revisionValue++
+  }
+
+  private changePhases() {
+    let changed = false
+    const switchesPhase = phaseCapable
+    const ambient = ambientTemperature
+    const temperatures = this.heat.values
+    for (let index = 0; index < this.cells.length; index++) {
+      const material = this.cells[index] as MaterialId
+      const temperature = temperatures[index]!
+      if (!switchesPhase[material] || temperature === ambient) continue
+      const product = phaseProduct(material, temperature)
+      if (product !== material && this.write(index, product, true)) changed = true
+    }
+    return changed
   }
 
   private readonly swap = (source: number, target: number) => {
@@ -155,6 +203,7 @@ export class World {
     const displacedLife = this.lives[target] ?? 0
     this.lives[target] = this.lives[source] ?? 0
     this.lives[source] = displacedLife
+    this.heat.swap(source, target)
     this.updated[target] = this.stamp
     if (displaced !== MaterialId.Air) this.updated[source] = this.stamp
   }
@@ -163,11 +212,12 @@ export class World {
     return Number.isInteger(x) && Number.isInteger(y) && x >= 0 && x < this.width && y >= 0 && y < this.height
   }
 
-  private write(index: number, material: MaterialId) {
+  private write(index: number, material: MaterialId, preserveTemperature = false) {
     const old = this.cells[index] as MaterialId
     if (old === material) return false
     this.setLife(index, 0)
     this.cells[index] = material
+    if (!preserveTemperature) this.heat.reset(index, material)
     const transient = materialRules[material].transient
     if (transient) {
       const variation = ((Math.imul(index + 1, 0x9e3779b1) ^ this.tickValue) >>> 0) % (transient.jitter + 1)
@@ -201,6 +251,9 @@ export class World {
           continue
         }
         if (result === 'changed') changed = true
+        const target = material === MaterialId.Fire ? 410 : 315
+        const previous = this.heat.values[index]!
+        if (previous < target) this.heat.set(index, previous + (target - previous) * 0.14)
       }
       if (life > 1) this.lives[index] = life - 1
       else {
@@ -213,7 +266,8 @@ export class World {
   }
 
   private writeDuringStep(index: number, material: MaterialId) {
-    if (this.write(index, material)) this.updated[index] = this.stamp
+    const preserveTemperature = this.cells[index] !== MaterialId.Air
+    if (this.write(index, material, preserveTemperature)) this.updated[index] = this.stamp
   }
 
   private reactHotCell(index: number, material: MaterialId) {
@@ -291,6 +345,7 @@ export class World {
   }
 
   private destination(x: number, y: number, index: number, material: MaterialId) {
+    if (material === MaterialId.Lava && ((index + this.tickValue) & 1)) return -1
     if (materialRules[material].motion === 'gas') return this.gasDestination(x, y, index, material)
     const down = y + 1 < this.height ? index + this.width : -1
     if (down >= 0 && this.canFallInto(material, down)) return down
