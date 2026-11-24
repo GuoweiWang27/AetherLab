@@ -1,6 +1,7 @@
 import { MaterialId as M, materials } from './materials'
 import type { MaterialId } from './materials'
 import type { ReactionId } from './reactionCatalog'
+import { stirringFactor } from './stirring'
 
 interface Recipe {
   id: ReactionId
@@ -12,6 +13,7 @@ interface Recipe {
   minimumTemperature?: number
   warmerChance?: { start: number; perDegree: number; extraMax: number }
   catalyst?: { material: MaterialId; factor: number }
+  stirringFactor?: number
 }
 
 export const chemistryRecipes: readonly Recipe[] = [
@@ -19,6 +21,7 @@ export const chemistryRecipes: readonly Recipe[] = [
     id: 'salt-dissolves', source: M.Salt, contact: M.Water, products: [M.Air, M.Saltwater], chance: 0.18,
     warmerChance: { start: 20, perDegree: 0.004, extraMax: 0.24 },
     catalyst: { material: M.Catalyst, factor: 3 },
+    stirringFactor,
   },
   {
     id: 'brine-crystallizes', source: M.Saltwater, contact: M.Air, products: [M.Salt, M.Steam],
@@ -29,10 +32,12 @@ export const chemistryRecipes: readonly Recipe[] = [
 const recipesBySource = materials.map(({ code }) => chemistryRecipes.filter(({ source }) => code === source))
 export const chemicalSources = Uint8Array.from(recipesBySource, (recipes) => Number(recipes.length > 0))
 
-export function reactionProbability(recipe: Recipe, temperature: number, catalyzed: boolean) {
+export function reactionProbability(recipe: Recipe, temperature: number, catalyzed: boolean, stirred = false) {
   const warmer = recipe.warmerChance
   const bonus = warmer ? Math.min(warmer.extraMax, Math.max(0, temperature - warmer.start) * warmer.perDegree) : 0
-  return Math.min(1, (recipe.chance + bonus) * (catalyzed ? recipe.catalyst?.factor ?? 1 : 1))
+  const catalystBoost = catalyzed ? recipe.catalyst?.factor ?? 1 : 1
+  const stirringBoost = stirred ? recipe.stirringFactor ?? 1 : 1
+  return Math.min(1, (recipe.chance + bonus) * catalystBoost * stirringBoost)
 }
 
 interface Conditions {
@@ -41,6 +46,8 @@ interface Conditions {
   temperatures: Float32Array
   updated: Uint32Array
   stamp: number
+  tick: number
+  stirredUntil: Readonly<Uint32Array>
   random: () => number
 }
 
@@ -61,7 +68,7 @@ function touches(index: number, material: MaterialId, { width, cells }: Conditio
 }
 
 export function matchChemistry(index: number, conditions: Conditions) {
-  const { cells, temperatures, updated, stamp, width, random } = conditions
+  const { cells, temperatures, updated, stamp, tick, stirredUntil, width, random } = conditions
   const material = cells[index] as MaterialId
   const recipes = recipesBySource[material]
   if (!recipes?.length || updated[index] === stamp) return undefined
@@ -76,7 +83,8 @@ export function matchChemistry(index: number, conditions: Conditions) {
       const temperature = recipe.aboveOnly ? temperatures[index]! : (temperatures[index]! + temperatures[target]!) / 2
       const catalyst = recipe.catalyst?.material
       const catalyzed = catalyst !== undefined && (touches(index, catalyst, conditions) || touches(target, catalyst, conditions))
-      if (random() < reactionProbability(recipe, temperature, catalyzed)) return { recipe, target, temperature, catalyzed }
+      const stirred = Boolean(recipe.stirringFactor) && (stirredUntil[index]! >= tick || stirredUntil[target]! >= tick)
+      if (random() < reactionProbability(recipe, temperature, catalyzed, stirred)) return { recipe, target, temperature, catalyzed, stirred }
     }
   }
   return undefined

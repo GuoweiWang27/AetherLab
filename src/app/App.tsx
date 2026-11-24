@@ -39,6 +39,8 @@ export function App() {
   const cellMaterial = cellCode === null ? undefined : materialRules[cellCode]
   const cellBurning = point !== null && sandbox.world.isBurning(point.x, point.y)
   const cellTemperature = point && sandbox.world.readTemperature(point.x, point.y)
+  const specialTool = tool === 'heat' || tool === 'cool' || tool === 'stir'
+  const brushColor = specialTool ? { heat: '#ff9d6a', cool: '#79bfff', stir: '#5fd8ff' }[tool] : material.color
 
   useEffect(() => savePreferences(settings), [settings])
 
@@ -53,6 +55,7 @@ export function App() {
       if (shortcut === tools.inspect.shortcut) setTool('inspect')
       if (shortcut === tools.heat.shortcut) setTool('heat')
       if (shortcut === tools.cool.shortcut) setTool('cool')
+      if (shortcut === tools.stir.shortcut) setTool('stir')
       if (event.code === 'Space' && !(target instanceof HTMLElement && target.closest('button'))) {
         event.preventDefault()
         if (!event.repeat) toggleRunning()
@@ -120,12 +123,12 @@ export function App() {
             onClear: () => clearDialog.current?.showModal(),
           }}
           activeTool={tool}
-          color={tool === 'heat' ? '#ff9d6a' : tool === 'cool' ? '#79bfff' : material.color}
+          color={brushColor}
           radius={radius}
           point={point}
           settings={settings}
           onPoint={trackPoint}
-          onStroke={(from, to, erase) => sandbox.stroke(from, to, radius, erase ? MaterialId.Air : tool === 'heat' || tool === 'cool' ? tool : material.code)}
+          onStroke={(from, to, erase) => sandbox.stroke(from, to, radius, erase ? MaterialId.Air : specialTool ? tool : material.code)}
           onReleaseBrush={sandbox.releaseBrush}
           onTool={setTool}
           onRadius={setRadius}

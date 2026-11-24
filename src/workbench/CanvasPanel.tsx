@@ -74,6 +74,17 @@ function CanvasTools({ activeTool, color, radius, point, onPoint, onStroke, onRe
       }
 
       context.setLineDash([])
+      if (activeTool === 'stir') {
+        const length = Math.max(9, radius)
+        context.lineWidth = 1.5
+        context.lineCap = 'round'
+        context.beginPath()
+        context.moveTo(x, y)
+        context.lineTo(x + length, y - length)
+        context.stroke()
+        context.lineCap = 'butt'
+        context.lineWidth = 0.85
+      }
       context.beginPath()
       context.moveTo(x - 2, y)
       context.lineTo(x + 2, y)

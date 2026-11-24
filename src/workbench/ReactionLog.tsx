@@ -17,11 +17,14 @@ export const ReactionLog = memo(function ReactionLog({ activity, total }: { acti
           <ol className="reaction-entries">
             {activity.recent().map((event) => {
               const entry = reactionCatalog[event.id]
-              const code = event.catalyzed ? reactionCodes.catalyst : reactionCodes[entry.kind]
+              const code = event.stirred ? reactionCodes.stirring : event.catalyzed ? reactionCodes.catalyst : reactionCodes[entry.kind]
               const color = reactionLegend.find((item) => item.code === code)?.color
               return (
                 <li key={event.sequence}>
-                  <div className="reaction-entry-name"><i style={{ backgroundColor: color }} /><strong>{entry.name}</strong>{event.catalyzed && <em>催化</em>}</div>
+                  <div className="reaction-entry-name">
+                    <i style={{ backgroundColor: color }} /><strong>{entry.name}</strong>
+                    {(event.stirred || event.catalyzed) && <em>{event.stirred && event.catalyzed ? '搅拌 · 催化' : event.stirred ? '搅拌' : '催化'}</em>}
+                  </div>
                   <div className="reaction-entry-data"><span>步 {event.tick}</span><span>{event.x}, {event.y}</span><span>{event.temperature.toFixed(1)} °C</span></div>
                 </li>
               )

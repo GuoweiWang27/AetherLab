@@ -4,6 +4,7 @@ import { solid, SolidGravity } from './solidGravity'
 import { ambientTemperature, phaseCapable, phaseTransition, ThermalField } from './thermal'
 import { chemicalSources, matchChemistry } from './chemistry'
 import { ReactionActivity } from './reactionActivity'
+import { Stirring } from './stirring'
 
 export const worldSize = { width: 512, height: 288 } as const
 export const defaultSeed = 0xa37e2026
@@ -24,6 +25,7 @@ export class World {
   private readonly gravity: SolidGravity
   private readonly heat: ThermalField
   readonly activity: ReactionActivity
+  private readonly stirring: Stirring
   private chemicalCount = 0
   private checkedTemperature = -1
   private solidCount = 0
@@ -50,6 +52,7 @@ export class World {
     this.gravity = new SolidGravity(width, this.cells)
     this.heat = new ThermalField(width, this.cells.length)
     this.activity = new ReactionActivity(width, this.cells.length)
+    this.stirring = new Stirring(width, this.cells.length)
     this.seed = seed >>> 0 || defaultSeed
     this.randomState = this.seed
   }
@@ -98,6 +101,13 @@ export class World {
     return this.applyStroke(from, to, radius, (index) => this.heat.set(index, this.heat.values[index]! + difference))
   }
 
+  stirStroke(from: Cell, to: Cell, radius: number) {
+    if (this.applyStroke(from, to, radius, this.stirring.brush(this.cells, this.tickValue, this.swap))) {
+      if (this.looseSupport) this.gravityDirty = true
+      this.revisionValue++
+    }
+  }
+
   private applyStroke(from: Cell, to: Cell, radius: number, apply: (index: number) => boolean) {
     const left = Math.max(0, Math.floor(Math.min(from.x, to.x) - radius))
     const right = Math.min(this.width - 1, Math.ceil(Math.max(from.x, to.x) + radius))
@@ -129,6 +139,7 @@ export class World {
   clear() {
     this.heat.clear()
     this.activity.clear()
+    this.stirring.clear()
     if (this.particleCount) {
       this.cells.fill(MaterialId.Air)
       this.lives.fill(0)
@@ -218,6 +229,8 @@ export class World {
       temperatures: this.heat.values,
       updated: this.updated,
       stamp: this.stamp,
+      tick: this.tickValue,
+      stirredUntil: this.stirring.until,
       random: () => this.random(),
     }
     const sources = chemicalSources
@@ -225,14 +238,14 @@ export class World {
       if (!sources[this.cells[index]!]) continue
       const result = matchChemistry(index, conditions)
       if (!result) continue
-      const { recipe, target, temperature, catalyzed } = result
+      const { recipe, target, temperature, catalyzed, stirred } = result
       this.write(index, recipe.products[0], true)
       this.write(target, recipe.products[1], true)
       this.heat.set(target, temperature)
       this.updated[index] = this.stamp
       this.updated[target] = this.stamp
       const site = recipe.aboveOnly ? index : target
-      this.activity.record(recipe.id, this.tickValue, site, temperature, catalyzed)
+      this.activity.record(recipe.id, this.tickValue, site, temperature, catalyzed, stirred)
       changed = true
     }
     return changed

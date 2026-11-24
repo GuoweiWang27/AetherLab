@@ -9,10 +9,12 @@ import { createWorldRenderer } from '../rendering/worldRenderer'
 import type { ViewMode } from '../rendering/worldRenderer'
 
 const sampleMilliseconds = 500
-type BrushEffect = MaterialId | 'heat' | 'cool'
+type BrushEffect = MaterialId | 'heat' | 'cool' | 'stir'
 
 function applyBrush(world: World, from: Cell, to: Cell, radius: number, effect: BrushEffect) {
-  if (effect === 'heat' || effect === 'cool') {
+  if (effect === 'stir') {
+    world.stirStroke(from, to, radius)
+  } else if (effect === 'heat' || effect === 'cool') {
     world.heatStroke(from, to, radius, effect === 'heat' ? brushHeat : -brushHeat)
   } else {
     world.stroke(from, to, radius, effect)

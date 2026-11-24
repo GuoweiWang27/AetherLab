@@ -12,6 +12,7 @@ export interface ReactionEvent {
   y: number
   temperature: number
   catalyzed: boolean
+  stirred: boolean
 }
 
 export class ReactionActivity {
@@ -26,13 +27,13 @@ export class ReactionActivity {
     this.codes = new Uint8Array(length)
   }
 
-  record(id: ReactionId, tick: number, site: number, temperature: number, catalyzed = false) {
+  record(id: ReactionId, tick: number, site: number, temperature: number, catalyzed = false, stirred = false) {
     const sequence = ++this.total
     this.history[(sequence - 1) % reactionHistoryLimit] = {
-      sequence, id, tick, x: site % this.width, y: Math.floor(site / this.width), temperature, catalyzed,
+      sequence, id, tick, x: site % this.width, y: Math.floor(site / this.width), temperature, catalyzed, stirred,
     }
     this.marks[site] = tick + 1
-    this.codes[site] = catalyzed ? reactionCodes.catalyst : reactionCodes[reactionCatalog[id].kind]
+    this.codes[site] = stirred ? reactionCodes.stirring : catalyzed ? reactionCodes.catalyst : reactionCodes[reactionCatalog[id].kind]
     this.newestTick = tick
   }
 
