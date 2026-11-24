@@ -21,8 +21,11 @@ test('opens a copied HTML file with the browser offline', async ({ context, page
 
   await page.goto(url)
   await expect(page.getByRole('heading', { name: 'AetherLab 以太实验室' })).toBeVisible()
-  await expect(page.getByText(`Phase 0 · v${packageInfo.version}`, { exact: true })).toBeVisible()
-  await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(17, 21, 33)')
+  await expect(page.getByText(`v${packageInfo.version}`, { exact: true })).toBeVisible()
+  await expect(page.getByRole('img', { name: '工具预览画布' })).toBeVisible()
+  await page.getByRole('button', { name: '水 Water' }).click()
+  await expect(page.getByRole('complementary', { name: '检查器' })).toContainText('液态')
+  await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(17, 22, 29)')
   expect(errors).toEqual([])
   expect(externalRequests).toEqual([])
 })

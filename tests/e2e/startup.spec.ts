@@ -8,7 +8,7 @@ for (const viewport of [
   test.describe(`viewport ${viewport.width} × ${viewport.height}`, () => {
     test.use({ viewport })
 
-    test('renders the production startup page without errors or horizontal overflow', async ({ page }) => {
+    test('renders the workbench without errors or horizontal overflow', async ({ page }) => {
       const errors: string[] = []
       page.on('pageerror', (error) => errors.push(error.message))
       page.on('console', (message) => {
@@ -20,7 +20,9 @@ for (const viewport of [
       await page.goto('/')
       await expect(page).toHaveTitle(/AetherLab/)
       await expect(page.getByRole('heading', { name: 'AetherLab 以太实验室' })).toBeVisible()
-      await expect(page.getByText(`Phase 0 · v${packageInfo.version}`, { exact: true })).toBeVisible()
+      await expect(page.getByText(`v${packageInfo.version}`, { exact: true })).toBeVisible()
+      await expect(page.getByRole('img', { name: '工具预览画布' })).toBeVisible()
+      await expect(page.getByText('模拟待接入')).toBeVisible()
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width)
       expect(errors).toEqual([])
     })

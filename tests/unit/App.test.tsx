@@ -3,13 +3,15 @@ import { describe, expect, it } from 'vitest'
 import packageInfo from '../../package.json' with { type: 'json' }
 import { App } from '../../src/app/App'
 
-describe('startup screen', () => {
-  it('identifies the project and displays the package version', () => {
+describe('workbench', () => {
+  it('renders the name, version and preview status', () => {
     const page = renderToStaticMarkup(<App />)
 
     expect(page).toContain('<h1')
     expect(page).toContain('AetherLab')
     expect(page).toContain('以太实验室')
-    expect(page).toContain(`Phase 0 · v${packageInfo.version}`)
+    expect(page).toContain(`v${packageInfo.version}`)
+    expect(page).toContain('预览模式')
+    expect(page).toContain('模拟待接入')
   })
 })

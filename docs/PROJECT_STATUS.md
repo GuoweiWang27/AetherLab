@@ -4,17 +4,17 @@
 
 | 项目 | 状态 |
 |---|---|
-| 当前版本 | v0.0.1 |
-| 阶段及分支 | Phase 0 · 工程基础，`develop` |
-| 当前任务 | 完成初始化并提交阶段验收 |
-| 已完成 | 项目骨架、最小启动页、可双击的离线 HTML、Windows 便携工具链、自动化检查与项目文档 |
+| 当前版本 | v0.1.0 |
+| 阶段及分支 | Phase 1 · 工作台，`develop` |
+| 当前任务 | 提交工作台验收 |
+| 已完成 | Phase 0 工程基础与离线入口。Phase 1 工作台、材料搜索与选择、工具和画笔预览、面板折叠及基本设置 |
 | 开发中 | 无 |
-| 待实现 | Phase 1 工作台，其余见 [阶段计划](PROJECT_PLAN.md) |
+| 待实现 | Phase 2 可玩的网格物理，其余见 [阶段计划](PROJECT_PLAN.md) |
 | 阻塞 | 无工程阻塞。后续阶段等待用户验收及明确授权 |
-| 最近验证 | Windows 脚本、Vitest 1/1、Edge 3/3（含断网打开单个 HTML）、Lint、TypeScript 与生产构建通过 |
+| 最近验证 | Vitest 5/5、Edge 7/7（含高 DPI、窄窗口和离线交互）、Lint、TypeScript、生产构建和 Windows 构建脚本通过 |
 | 最近性能结果 | Not Applicable · 模拟引擎尚未引入 |
-| 验收状态 | Phase 0 已提交验收 |
-| Phase 1 授权 | 尚未收到 |
-| 下一步 | 优先处理 Phase 0 反馈。用户确认后，进入 v0.1.0 工作台开发 |
+| 验收状态 | Phase 0 已验收，Phase 1 已提交验收 |
+| Phase 2 授权 | 尚未收到 |
+| 下一步 | 优先处理 Phase 1 反馈。用户确认后，进入 v0.2.0 网格物理开发 |
 
 提交及工作区以 `git log -1 --oneline` 和 `git status --short --branch` 为准。
