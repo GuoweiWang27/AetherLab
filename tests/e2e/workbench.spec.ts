@@ -70,11 +70,14 @@ test('updates keyboard tools, radius, and the high-DPI canvas pointer', async ({
   await expect(page.getByLabel('指针坐标')).toContainText(/X —.*Y —/)
 })
 
-test('saves view preferences and labels unfinished operations as unavailable', async ({ page }) => {
+test('saves view preferences and enables actions when their prerequisites are met', async ({ page }) => {
   await page.goto('/')
   const grid = page.getByRole('button', { name: '显示网格' })
   await expect(grid).toHaveAttribute('aria-pressed', 'true')
-  for (const action of ['新建世界', '打开世界', '保存世界', '单步运行']) {
+  for (const action of ['新建世界', '打开世界', '保存世界']) {
+    await expect(page.getByRole('button', { name: action })).toBeEnabled()
+  }
+  for (const action of ['单步运行', '撤销', '重做']) {
     await expect(page.getByRole('button', { name: action })).toBeDisabled()
   }
 

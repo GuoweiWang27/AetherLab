@@ -1,0 +1,58 @@
+.scene-dialog { width: min(580px, calc(100vw - 28px)); max-height: calc(100dvh - 32px); }
+.scene-content { display: grid; gap: 13px; padding: 17px 20px 20px; color: var(--muted); }
+.scene-field { display: grid; gap: 6px; color: var(--text); }
+.scene-field input, .scene-field textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+}
+.scene-field textarea { resize: vertical; }
+.scene-field input::file-selector-button { margin-inline-end: 8px; }
+.scene-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.scene-actions button, .scene-templates button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-overlay);
+}
+.scene-actions button:first-child {
+  color: var(--accent);
+  border-color: var(--accent-line);
+  background: var(--accent-bg);
+}
+.scene-actions button:hover:not(:disabled), .scene-templates button:hover { border-color: var(--accent-line); }
+.scene-list, .scene-templates { display: grid; gap: 8px; }
+.scene-list li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.scene-list li div { display: grid; gap: 4px; min-width: 0; flex: 1; padding-inline-start: 6px; }
+.scene-list strong { overflow-wrap: anywhere; color: var(--text); }
+.scene-list small, .scene-templates small, .experiment-chart small { color: var(--subdued); }
+.scene-templates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.scene-templates button { align-items: flex-start; flex-direction: column; text-align: start; }
+.scene-message { color: var(--accent); }
+.experiment-chart {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--field);
+}
+.experiment-chart div { display: flex; gap: 8px; justify-content: space-between; }
+.experiment-chart strong { color: var(--text); }
+.experiment-chart svg { width: 100%; height: 50px; fill: none; stroke: var(--accent); }
+.experiment-chart polyline { stroke-width: 2; vector-effect: non-scaling-stroke; }
+.experiment-chart .chart-base { stroke: var(--line); }

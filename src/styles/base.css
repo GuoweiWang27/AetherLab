@@ -1,6 +1,7 @@
 @import './workbench.css';
 @import './panels.css';
 @import './chemistry.css';
+@import './scenes.css';
 
 :root {
   color-scheme: dark;

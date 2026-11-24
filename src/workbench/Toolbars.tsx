@@ -1,13 +1,22 @@
 import {
-  BookOpen, ChevronRight, FilePlus2, FolderOpen, Maximize, Minimize, PanelLeftOpen,
-  PanelRightOpen, Redo2, Save, Settings2, Undo2,
+  BookOpen, Camera, ChartNoAxesCombined, ChevronRight, ClipboardPaste, Copy, FilePlus2, FolderOpen,
+  Maximize, Minimize, PanelLeftOpen, PanelRightOpen, Redo2, Save, Settings2, Undo2,
 } from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
 import { brush, tools } from './tools'
 import type { Tool } from './tools'
 
 interface TopBarProps {
   version: string
+  worldName: string
+  canUndo: boolean
+  canRedo: boolean
+  onNew: () => void
+  onOpen: () => void
+  onSave: () => void
+  onUndo: () => void
+  onRedo: () => void
+  onCapture: () => void
+  onExperiment: () => void
   materialsOpen: boolean
   inspectorOpen: boolean
   fullscreen: boolean
@@ -18,15 +27,6 @@ interface TopBarProps {
   onSettings: () => void
   onEncyclopedia: () => void
 }
-
-const pendingActions = [
-  [
-    { label: '新建世界', icon: FilePlus2 },
-    { label: '打开世界', icon: FolderOpen },
-    { label: '保存世界', icon: Save },
-  ],
-  [{ label: '撤销', icon: Undo2 }, { label: '重做', icon: Redo2 }],
-] satisfies readonly (readonly { label: string; icon: LucideIcon }[])[]
 
 export function TopBar(props: TopBarProps) {
   const FullscreenIcon = props.fullscreen ? Minimize : Maximize
@@ -42,18 +42,22 @@ export function TopBar(props: TopBarProps) {
         </div>
       </div>
 
-      <div className="document-name"><ChevronRight aria-hidden="true" /><span>未命名实验</span></div>
+      <div className="document-name" title={props.worldName}><ChevronRight aria-hidden="true" /><span>{props.worldName}</span></div>
 
       <div className="project-actions" aria-label="实验操作">
-        {pendingActions.map((group) => (
-          <div className="action-group" key={group[0]?.label}>
-            {group.map(({ label, icon: Icon }) => (
-              <span key={label} title={`${label} · 尚未实现`}>
-                <button type="button" className="icon-button" aria-label={label} disabled><Icon /></button>
-              </span>
-            ))}
-          </div>
-        ))}
+        <div className="action-group">
+          <button type="button" className="icon-button" aria-label="新建世界" title="新建世界" onClick={props.onNew}><FilePlus2 /></button>
+          <button type="button" className="icon-button" aria-label="打开世界" title="打开世界" onClick={props.onOpen}><FolderOpen /></button>
+          <button type="button" className="icon-button" aria-label="保存世界" title="保存世界" onClick={props.onSave}><Save /></button>
+        </div>
+        <div className="action-group">
+          <button type="button" className="icon-button" aria-label="撤销" title="撤销" onClick={props.onUndo} disabled={!props.canUndo}><Undo2 /></button>
+          <button type="button" className="icon-button" aria-label="重做" title="重做" onClick={props.onRedo} disabled={!props.canRedo}><Redo2 /></button>
+        </div>
+        <div className="action-group">
+          <button type="button" className="icon-button" aria-label="截图" title="下载画布截图" onClick={props.onCapture}><Camera /></button>
+          <button type="button" className="icon-button" aria-label="实验记录" title="实验记录" onClick={props.onExperiment}><ChartNoAxesCombined /></button>
+        </div>
       </div>
 
       <div className="top-controls">
@@ -82,9 +86,13 @@ interface ToolBarProps {
   radius: number
   onTool: (tool: Tool) => void
   onRadius: (value: number) => void
+  canCopy: boolean
+  canPaste: boolean
+  onCopy: () => void
+  onPaste: () => void
 }
 
-export function ToolBar({ activeTool, radius, onTool, onRadius }: ToolBarProps) {
+export function ToolBar({ activeTool, radius, onTool, onRadius, canCopy, canPaste, onCopy, onPaste }: ToolBarProps) {
   return (
     <div className="tool-bar">
       <div className="tool-options" role="group" aria-label="画布工具">
@@ -101,6 +109,8 @@ export function ToolBar({ activeTool, radius, onTool, onRadius }: ToolBarProps) 
             <Icon /> <span>{label}</span><kbd aria-hidden="true">{shortcut}</kbd>
           </button>
         ))}
+        <button type="button" className="icon-button" aria-label="复制选区" title="复制选区" disabled={!canCopy} onClick={onCopy}><Copy /></button>
+        <button type="button" className="icon-button" aria-label="粘贴选区" title="粘贴到画布的最后指针位置" disabled={!canPaste} onClick={onPaste}><ClipboardPaste /></button>
       </div>
 
       <div className="brush-control">
@@ -113,7 +123,7 @@ export function ToolBar({ activeTool, radius, onTool, onRadius }: ToolBarProps) 
           value={radius}
           onChange={(event) => onRadius(event.target.valueAsNumber)}
           aria-valuetext={`${radius} 格`}
-          disabled={activeTool === 'inspect'}
+          disabled={activeTool === 'inspect' || activeTool === 'select'}
         />
         <output htmlFor="brush-radius">{radius} <span>格</span></output>
       </div>

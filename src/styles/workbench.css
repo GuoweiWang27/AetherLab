@@ -77,6 +77,7 @@
 }
 
 .document-name svg { width: 13px; color: var(--subdued); }
+.document-name span { max-inline-size: 20ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .project-actions { margin-inline: auto; gap: 9px; }
 
 .action-group {
@@ -409,6 +410,11 @@ kbd {
   .project-actions { margin-inline-end: 0; }
 }
 
+@media (max-width: 720px) {
+  .top-bar { flex-wrap: wrap; }
+  .project-actions { order: 3; flex-basis: 100%; margin: 0; }
+}
+
 @media (max-width: 600px) {
   .top-bar { min-height: 56px; padding: 8px 10px; }
   .brand { gap: 7px; }
@@ -416,7 +422,6 @@ kbd {
   .brand-name { gap: 6px; }
   .brand-name h1 { font-size: 16px; }
   .brand-version { padding-inline: 4px; font-size: 10px; }
-  .project-actions { display: none; }
   .top-controls { gap: 2px; }
   .top-controls .icon-button { inline-size: 30px; }
   .workspace { grid-template-columns: minmax(0, 1fr); }

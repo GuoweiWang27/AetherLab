@@ -7,6 +7,10 @@ import { World } from '../engine/world'
 import type { Cell } from '../engine/world'
 import { createWorldRenderer } from '../rendering/worldRenderer'
 import type { ViewMode } from '../rendering/worldRenderer'
+import { EditHistory } from './editing'
+import { sampleLimit, sampleWorld } from './experiments'
+import type { ExperimentSample } from './experiments'
+import type { Scene } from '../storage/scenes'
 
 const sampleMilliseconds = 500
 type BrushEffect = MaterialId | 'heat' | 'cool' | 'stir'
@@ -23,6 +27,9 @@ function applyBrush(world: World, from: Cell, to: Cell, radius: number, effect: 
 
 export function useSandbox() {
   const [world] = useState(() => new World())
+  const [history] = useState(() => new EditHistory())
+  const [recording, setRecording] = useState(false)
+  const [samples, setSamples] = useState<ExperimentSample[]>([])
   const [running, setRunning] = useState(true)
   const [speed, setSpeed] = useState<SimulationSpeed>(1)
   const [view, setView] = useState<ViewMode>('material')
@@ -67,6 +74,10 @@ export function useSandbox() {
 
       const interval = now - sampleStart
       if (interval >= sampleMilliseconds) {
+        if (recording && ticks) {
+          const sample = sampleWorld(world)
+          setSamples((previous) => [...previous.slice(1 - sampleLimit), sample])
+        }
         setMetrics({
           fps: Math.round((frames - 1) * 1000 / interval),
           tps: Math.round(ticks * 1000 / interval),
@@ -87,7 +98,7 @@ export function useSandbox() {
       cancelAnimationFrame(frameId)
       document.removeEventListener('visibilitychange', resetTiming)
     }
-  }, [world, running, speed, view])
+  }, [world, running, speed, view, recording])
 
   const publishWorld = useCallback(() => {
     setMetrics((previous) => ({ ...previous, count: world.count, tick: world.tick }))
@@ -99,6 +110,7 @@ export function useSandbox() {
   }, [publishWorld])
 
   function stroke(from: Cell, to: Cell, radius: number, effect: BrushEffect) {
+    if (!heldBrush.current) history.remember(world.snapshot())
     heldBrush.current = { point: to, radius, effect }
     const revision = world.revision
     const thermalRevision = world.thermalRevision
@@ -114,13 +126,57 @@ export function useSandbox() {
   function step() {
     if (running) return
     world.step()
+    if (recording) {
+      const sample = sampleWorld(world)
+      setSamples((previous) => [...previous.slice(1 - sampleLimit), sample])
+    }
     publishWorld()
   }
 
   function clear() {
+    history.remember(world.snapshot())
     world.clear()
     publishWorld()
   }
 
-  return { world, canvas, metrics, running, toggleRunning, speed, setSpeed, view, setView, stroke, releaseBrush, step, clear }
+  function edit(change: (target: World) => void) {
+    history.remember(world.snapshot())
+    change(world)
+    publishWorld()
+  }
+
+  function travel(direction: 'undo' | 'redo') {
+    heldBrush.current = null
+    history[direction](world)
+    setRunning(false)
+    publishWorld()
+  }
+
+  function replace(scene?: Scene, template?: (target: World) => void) {
+    heldBrush.current = null
+    history.clear()
+    setRecording(false)
+    setSamples(scene?.samples ?? [])
+    if (scene) {
+      world.restore(scene.world)
+      setSpeed(scene.settings.speed)
+      setView(scene.settings.view)
+    } else {
+      world.clear()
+      template?.(world)
+    }
+    // Let users inspect a loaded or new scene before any automatic evolution.
+    setRunning(false)
+    publishWorld()
+  }
+
+  function toggleRecording() {
+    if (!recording) {
+      const sample = sampleWorld(world)
+      setSamples((previous) => [...previous.slice(1 - sampleLimit), sample])
+    }
+    setRecording(!recording)
+  }
+
+  return { world, canvas, metrics, running, toggleRunning, speed, setSpeed, view, setView, stroke, releaseBrush, step, clear, edit, travel, replace, history, recording, toggleRecording, samples }
 }
