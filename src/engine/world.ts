@@ -1,7 +1,9 @@
 import { MaterialId, materialRules, materials } from './materials'
 import { combustion, reactionsByNeighbor } from './reactions'
 import { solid, SolidGravity } from './solidGravity'
-import { ambientTemperature, phaseCapable, phaseProduct, ThermalField } from './thermal'
+import { ambientTemperature, phaseCapable, phaseTransition, ThermalField } from './thermal'
+import { chemicalSources, matchChemistry } from './chemistry'
+import { ReactionActivity } from './reactionActivity'
 
 export const worldSize = { width: 512, height: 288 } as const
 export const defaultSeed = 0xa37e2026
@@ -21,6 +23,8 @@ export class World {
   private readonly lives: Uint8Array
   private readonly gravity: SolidGravity
   private readonly heat: ThermalField
+  readonly activity: ReactionActivity
+  private chemicalCount = 0
   private checkedTemperature = -1
   private solidCount = 0
   private gravityDirty = false
@@ -45,6 +49,7 @@ export class World {
     this.lives = new Uint8Array(this.cells.length)
     this.gravity = new SolidGravity(width, this.cells)
     this.heat = new ThermalField(width, this.cells.length)
+    this.activity = new ReactionActivity(width, this.cells.length)
     this.seed = seed >>> 0 || defaultSeed
     this.randomState = this.seed
   }
@@ -123,6 +128,7 @@ export class World {
 
   clear() {
     this.heat.clear()
+    this.activity.clear()
     if (this.particleCount) {
       this.cells.fill(MaterialId.Air)
       this.lives.fill(0)
@@ -131,6 +137,7 @@ export class World {
       this.timedCount = 0
       this.hotCount = 0
       this.solidCount = 0
+      this.chemicalCount = 0
       this.gravityDirty = false
       this.looseSupport = false
       this.revisionValue++
@@ -146,6 +153,10 @@ export class World {
     this.stamp = ((this.stamp + 1) >>> 0) || 1
     if (this.stamp === 1) this.updated.fill(0)
     let changed = this.timedCount > 0 && this.ageCells()
+    if (this.chemicalCount > 0) {
+      const reacted = this.reactChemistry()
+      changed ||= reacted
+    }
     if (this.gravityDirty) {
       const result = this.gravity.step(this.swap)
       this.gravityDirty = result.moved
@@ -190,8 +201,39 @@ export class World {
       const material = this.cells[index] as MaterialId
       const temperature = temperatures[index]!
       if (!switchesPhase[material] || temperature === ambient) continue
-      const product = phaseProduct(material, temperature)
-      if (product !== material && this.write(index, product, true)) changed = true
+      const transition = phaseTransition(material, temperature)
+      if (transition && this.write(index, transition.product, true)) {
+        this.activity.record(transition.id, this.tickValue, index, temperature)
+        changed = true
+      }
+    }
+    return changed
+  }
+
+  private reactChemistry() {
+    let changed = false
+    const conditions = {
+      width: this.width,
+      cells: this.cells,
+      temperatures: this.heat.values,
+      updated: this.updated,
+      stamp: this.stamp,
+      random: () => this.random(),
+    }
+    const sources = chemicalSources
+    for (let index = 0; index < this.cells.length; index++) {
+      if (!sources[this.cells[index]!]) continue
+      const result = matchChemistry(index, conditions)
+      if (!result) continue
+      const { recipe, target, temperature, catalyzed } = result
+      this.write(index, recipe.products[0], true)
+      this.write(target, recipe.products[1], true)
+      this.heat.set(target, temperature)
+      this.updated[index] = this.stamp
+      this.updated[target] = this.stamp
+      const site = recipe.aboveOnly ? index : target
+      this.activity.record(recipe.id, this.tickValue, site, temperature, catalyzed)
+      changed = true
     }
     return changed
   }
@@ -226,6 +268,7 @@ export class World {
     this.particleCount += Number(material !== MaterialId.Air) - Number(old !== MaterialId.Air)
     this.mobileCount += (mobile[material] ?? 0) - (mobile[old] ?? 0)
     this.solidCount += (solid[material] ?? 0) - (solid[old] ?? 0)
+    this.chemicalCount += (chemicalSources[material] ?? 0) - (chemicalSources[old] ?? 0)
     if (solid[material] || solid[old] || this.looseSupport) this.gravityDirty = this.solidCount > 0
     return true
   }
@@ -283,6 +326,7 @@ export class World {
       if (neighbor < 0) continue
       const action = reactionsByNeighbor[this.cells[neighbor] as MaterialId]?.action
       if (action === 'extinguish') {
+        this.activity.record('water-douses-fire', this.tickValue, index, this.heat.values[index]!)
         if (material === MaterialId.Fire) this.writeDuringStep(index, MaterialId.Smoke)
         else {
           this.setLife(index, 0)
@@ -305,9 +349,11 @@ export class World {
         if (fuel && !this.lives[neighbor] && this.updated[neighbor] !== this.stamp && this.random() < chance) {
           this.setLife(neighbor, fuel.ticks)
           this.updated[neighbor] = this.stamp
+          this.activity.record(rule.id, this.tickValue, neighbor, this.heat.values[neighbor]!)
           changed = true
         }
       } else if (this.random() < rule.chance) {
+        this.activity.record(rule.id, this.tickValue, neighbor, this.heat.values[neighbor]!)
         this.writeDuringStep(neighbor, MaterialId.Air)
         changed = true
       }

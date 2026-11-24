@@ -47,3 +47,15 @@ test('thermal grid step', async ({ bench }) => {
   const result = await bench(scene, () => thermalWorld.step()).run()
   log(`${scene}: ${result.latency.mean.toFixed(3)} ms/step mean, ${result.latency.p99.toFixed(3)} ms p99`)
 })
+
+test('chemistry grid step', async ({ bench }) => {
+  const chemistryWorld = new World()
+  chemistryWorld.stroke({ x: 90, y: 282 }, { x: 425, y: 282 }, 6, MaterialId.Glass)
+  chemistryWorld.stroke({ x: 92, y: 252 }, { x: 423, y: 252 }, 10, MaterialId.Catalyst)
+  chemistryWorld.stroke({ x: 108, y: 224 }, { x: 404, y: 224 }, 20, MaterialId.Water)
+  chemistryWorld.stroke({ x: 128, y: 188 }, { x: 383, y: 188 }, 18, MaterialId.Salt)
+  chemistryWorld.heatStroke({ x: 274, y: 225 }, { x: 398, y: 225 }, 23, 52)
+  const scene = `chemistry ${chemistryWorld.width}×${chemistryWorld.height}, ${chemistryWorld.count} initial occupied cells`
+  const result = await bench(scene, () => chemistryWorld.step()).run()
+  log(`${scene}: ${result.latency.mean.toFixed(3)} ms/step mean, ${result.latency.p99.toFixed(3)} ms p99`)
+})

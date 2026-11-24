@@ -1,6 +1,7 @@
 export const MaterialId = {
   Air: 0, Wall: 1, Stone: 2, Sand: 3, Water: 4, Oil: 5, Wood: 6, Fire: 7,
   Smoke: 8, Ash: 9, Glass: 10, Iron: 11, Copper: 12, Oxygen: 13, Ice: 14, Steam: 15, Lava: 16,
+  Salt: 17, Saltwater: 18, Catalyst: 19,
 } as const
 export type MaterialId = typeof MaterialId[keyof typeof MaterialId]
 
@@ -9,7 +10,7 @@ export interface MaterialDefinition {
   code: MaterialId
   name: string
   english: string
-  category: 'basics' | 'solids' | 'powders' | 'liquids' | 'gases' | 'metals' | 'energy'
+  category: 'basics' | 'solids' | 'powders' | 'liquids' | 'gases' | 'metals' | 'energy' | 'chemistry'
   state: string
   color: string
   description: string
@@ -43,6 +44,9 @@ export const materialRules: Readonly<Record<MaterialId, MaterialDefinition>> = {
   [M.Ice]: { id: 'ice', code: M.Ice, name: '冰', english: 'Ice', category: 'solids', state: '固态', color: '#86ceff', motion: 'static', density: 0.91, opacity: 0.8, conductivity: 0.54, defaultTemperature: -25, description: '受重力作用的水的固态，可浮在水上。加热后融化。' },
   [M.Steam]: { id: 'steam', code: M.Steam, name: '蒸汽', english: 'Steam', category: 'gases', state: '气态', color: '#c7e5ef', motion: 'gas', density: 0.1, opacity: 0.47, rise: 0.32, conductivity: 0.29, defaultTemperature: 128, description: '水受热形成的气体。会上升，冷却后凝结成水。' },
   [M.Lava]: { id: 'lava', code: M.Lava, name: '熔岩', english: 'Lava', category: 'liquids', state: '液态', color: '#ff6350', motion: 'liquid', density: 2.7, conductivity: 0.7, defaultTemperature: 1150, description: '缓慢流动的高温液体，会加热附近格点，冷却后凝固成石头。' },
+  [M.Salt]: { id: 'salt', code: M.Salt, name: '盐', english: 'Salt', category: 'chemistry', state: '颗粒', color: '#e8d6eb', motion: 'powder', density: 2.15, description: '盐颗粒会下落并堆积，接触水时有机会溶解成盐水。' },
+  [M.Saltwater]: { id: 'saltwater', code: M.Saltwater, name: '盐水', english: 'Saltwater', category: 'chemistry', state: '液态', color: '#58d7c2', motion: 'liquid', density: 1.16, conductivity: 0.6, description: '一格代表一份水与一份盐。足够热且上方有空格时会析出盐并放出蒸汽。' },
+  [M.Catalyst]: { id: 'catalyst', code: M.Catalyst, name: '催化晶体', english: 'Catalyst', category: 'chemistry', state: '固态', color: '#be96fb', motion: 'static', density: 2.35, description: '虚构材料。相邻时将盐的溶解几率提高到三倍，自身保持原样。' },
 }
 
 export const materials = Object.values(materialRules)

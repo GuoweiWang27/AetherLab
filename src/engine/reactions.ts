@@ -1,9 +1,10 @@
 import { MaterialId as M } from './materials'
 import type { MaterialId } from './materials'
+import type { ReactionId } from './reactionCatalog'
 
 export type ContactReaction =
-  | { id: string; neighbor: MaterialId; action: 'extinguish' }
-  | { id: string; neighbor: MaterialId; action: 'ignite' | 'oxidize'; chance: number }
+  | { id: ReactionId; neighbor: MaterialId; action: 'extinguish' }
+  | { id: ReactionId; neighbor: MaterialId; action: 'ignite' | 'oxidize'; chance: number }
 
 export const reactions: readonly ContactReaction[] = [
   { id: 'water-douses-fire', neighbor: M.Water, action: 'extinguish' },

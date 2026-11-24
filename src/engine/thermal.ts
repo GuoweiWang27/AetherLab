@@ -1,4 +1,5 @@
 import { MaterialId, materialRules, materials } from './materials'
+import type { ReactionId } from './reactionCatalog'
 
 export const ambientTemperature = 20
 export const minimumTemperature = -100
@@ -134,21 +135,17 @@ export const phaseCapable = Uint8Array.from(materials, ({ code }) => Number(
   code === MaterialId.Water || code === MaterialId.Ice || code === MaterialId.Steam || code === MaterialId.Lava,
 ))
 
-export function phaseProduct(material: MaterialId, temperature: number): MaterialId {
-  switch (material) {
-    case MaterialId.Water:
-      if (temperature <= -2) return MaterialId.Ice
-      if (temperature >= 102) return MaterialId.Steam
-      break
-    case MaterialId.Ice:
-      if (temperature >= 2) return MaterialId.Water
-      break
-    case MaterialId.Steam:
-      if (temperature <= 94) return MaterialId.Water
-      break
-    case MaterialId.Lava:
-      if (temperature <= 690) return MaterialId.Stone
-      break
-  }
-  return material
+const freeze = { product: MaterialId.Ice, id: 'water-freezes' } as const
+const melt = { product: MaterialId.Water, id: 'ice-melts' } as const
+const vaporize = { product: MaterialId.Steam, id: 'water-vaporizes' } as const
+const condense = { product: MaterialId.Water, id: 'steam-condenses' } as const
+const solidify = { product: MaterialId.Stone, id: 'lava-solidifies' } as const
+
+export function phaseTransition(material: MaterialId, temperature: number): { product: MaterialId; id: ReactionId } | undefined {
+  if (material === MaterialId.Water && temperature <= -2) return freeze
+  if (material === MaterialId.Water && temperature >= 102) return vaporize
+  if (material === MaterialId.Ice && temperature >= 2) return melt
+  if (material === MaterialId.Steam && temperature <= 94) return condense
+  if (material === MaterialId.Lava && temperature <= 690) return solidify
+  return undefined
 }
