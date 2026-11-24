@@ -1,5 +1,19 @@
 $ErrorActionPreference = 'Stop'
 
+function Get-ArchiveHash([string] $path) {
+    $stream = [IO.File]::OpenRead($path)
+    try {
+        $sha256 = [Security.Cryptography.SHA256]::Create()
+        try {
+            return [BitConverter]::ToString($sha256.ComputeHash($stream)).Replace('-', '')
+        } finally {
+            $sha256.Dispose()
+        }
+    } finally {
+        $stream.Dispose()
+    }
+}
+
 $version = '24.22.3'
 $architectures = @{
     AMD64 = @{ Name = 'x64'; Hash = 'e612af99f626ab415ea225af6bce5c971feb448cb5cae250bb1c3fa50c5f7d9f' }
@@ -18,22 +32,20 @@ $archiveName = "node-v$version-win-$($architecture.Name)"
 $archive = Join-Path $root "$archiveName.zip"
 $destination = Join-Path $root 'node'
 New-Item -Type Directory -Path $root -Force | Out-Null
-if ((Test-Path $archive) -and (Get-FileHash $archive).Hash -eq $architecture.Hash) {
+if ((Test-Path $archive) -and (Get-ArchiveHash $archive) -eq $architecture.Hash) {
     Write-Host 'Using verified portable Node.js archive.'
 } else {
     Write-Host "Downloading portable Node.js $version ($($architecture.Name))..."
     curl.exe -fSL --retry 2 --max-time 120 "https://nodejs.org/dist/v$version/$archiveName.zip" -o $archive
     if ($LASTEXITCODE -ne 0) { throw 'Could not download portable Node.js.' }
-    if ((Get-FileHash $archive).Hash -ne $architecture.Hash) {
+    if ((Get-ArchiveHash $archive) -ne $architecture.Hash) {
         throw 'Portable Node.js archive failed SHA-256 verification.'
     }
 }
 
-Expand-Archive -LiteralPath $archive -DestinationPath $root -Force
-$extracted = Join-Path $root $archiveName
 New-Item -Type Directory -Path $destination -Force | Out-Null
-# Copy into a fixed path and mark it ready only after verifying the tools.
-Copy-Item -Path (Join-Path $extracted '*') -Destination $destination -Recurse -Force
+tar.exe -xf $archive -C $destination --strip-components 1
+if ($LASTEXITCODE -ne 0) { throw 'Could not extract portable Node.js.' }
 & (Join-Path $destination 'node.exe') --version
 if ($LASTEXITCODE -ne 0) { throw 'Portable Node.js failed to start.' }
 & (Join-Path $destination 'npm.cmd') --version

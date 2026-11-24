@@ -6,5 +6,6 @@
 - 搭建 React、TypeScript、Vite 和 CSS 基础，完成最小启动页及项目文档。版本从 `package.json` 读取。
 - Codex 自带 Node.js 缺少 npm。在项目内使用 Node.js 24.22.3 与 npm 11.19.1 的官方 Windows 便携分发，按 SHA-256 校验。锁定 npm 依赖，验证 `npm ci`。本次 npm 审计返回零已知漏洞。检查锁文件中各依赖包标注的许可证，发布所需的许可复核留至 Phase 10。
 - 首次浏览器测试发现 Node ESM 的 JSON 导入问题及缺省 favicon 404。添加导入属性与页面的空站点图标声明，复测通过。
+- 从批处理直接走缺少 npm 的分支时，发现嵌套 PowerShell 无法加载哈希校验命令。改用系统 .NET SHA-256 和 Windows 自带 tar，并从 `scripts/` 重新验证便携工具下载与锁定安装。
 - Vitest 1/1、Edge 生产预览 2/2（2560×1440、390×844）、开发启动冒烟、TypeScript、Lint 和生产构建通过。模拟集成及性能测试等到引擎阶段执行。
 - Phase 0 待用户验收，按反馈继续。本阶段暂不选择项目发布许可证。
