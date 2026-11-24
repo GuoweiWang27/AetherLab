@@ -6,7 +6,7 @@
 |---|---|
 | `npm run lint` | JavaScript、TypeScript 与 React Hooks 规则 |
 | `npm run typecheck` | 应用、配置和测试类型检查 |
-| `npm test` | Vitest 重力、燃烧、相变、化学条件与成分守恒 |
+| `npm test` | Vitest 重力、燃烧、相变、化学、快照确定性、存档验证和有界编辑历史 |
 | `npm run build` | 类型检查、Vite 生产打包和离线 HTML |
 | `npm run build:offline` | 单独生成根目录的 `AetherLab.html` |
 | `npm run check` | Lint、单元测试、类型检查与构建 |
@@ -15,4 +15,4 @@
 
 先运行 `npm run build`。安装 Playwright Chromium 用 `npx playwright install chromium`。也可使用现有 Edge，在 PowerShell 执行 `$env:AETHERLAB_BROWSER_CHANNEL = 'msedge'` 后运行浏览器测试。运行前释放 4173 端口，Playwright 会自行启动和关闭预览服务器。
 
-浏览器测试覆盖 2560×1440、850×650 与 390×844，也验证固体下落、离线燃烧与热成像、离线溶解和真实反应标记、清空反应记录及百科搜索。测速条件见 [性能记录](PERFORMANCE.md)。
+浏览器测试覆盖 2560×1440、850×650 与 390×844，也验证固体下落、离线燃烧与热成像、离线溶解和真实反应标记、清空反应记录及百科搜索。Phase 6 增加几何绘制、选区复制粘贴与撤销、离线存档跨刷新恢复、文件导入导出、坏文件防护、图表和 PNG 下载。测速条件见 [性能记录](PERFORMANCE.md)。
