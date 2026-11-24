@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Activity, CircleHelp, Crosshair, Layers3 } from 'lucide-react'
 import packageInfo from '../../package.json' with { type: 'json' }
+import { Valley } from '../adventure/Valley'
 import { MaterialId, materialRules } from '../engine/materials'
 import type { Scene } from '../storage/scenes'
 import type { Cell } from '../workbench/canvas'
@@ -30,6 +31,7 @@ const defaultMaterial = materialRules[MaterialId.Sand]
 const untitled = '未命名实验'
 
 export function App() {
+  const [exploring, setExploring] = useState(() => typeof window !== 'undefined' && window.location.hash === '#explore')
   const [material, setMaterial] = useState<Material>(defaultMaterial)
   const [tool, setTool] = useState<Tool>('brush')
   const [radius, setRadius] = useState<number>(brush.initial)
@@ -52,7 +54,7 @@ export function App() {
   const clearDialog = useRef<HTMLDialogElement>(null)
   const encyclopedia = useRef<HTMLDialogElement>(null)
   const experimentDialog = useRef<HTMLDialogElement>(null)
-  const sandbox = useSandbox()
+  const sandbox = useSandbox(!exploring)
   const { toggleRunning, metrics } = sandbox
   const cellCode = point && sandbox.world.read(point.x, point.y)
   const cellMaterial = cellCode === null ? undefined : materialRules[cellCode]
@@ -67,7 +69,7 @@ export function App() {
 
   const shortcuts = useEffectEvent((event: KeyboardEvent) => {
     const target = event.target
-    if (event.altKey || scenePanel || dialog.current?.open || clearDialog.current?.open || encyclopedia.current?.open || experimentDialog.current?.open) return
+    if (exploring || event.altKey || scenePanel || dialog.current?.open || clearDialog.current?.open || encyclopedia.current?.open || experimentDialog.current?.open) return
     if (target instanceof HTMLElement && (target.isContentEditable || target.matches('input, textarea, select'))) return
     const shortcut = event.key.toUpperCase()
     if (event.ctrlKey || event.metaKey) {
@@ -126,6 +128,14 @@ export function App() {
     } catch {
       setFullscreenError(true)
     }
+  }
+
+  function changeMode(explore: boolean) {
+    const url = new URL(window.location.href)
+    url.hash = explore ? 'explore' : ''
+    window.history.replaceState(null, '', url)
+    if (explore && document.fullscreenElement === shell.current) void document.exitFullscreen().catch(() => {})
+    setExploring(explore)
   }
 
   function trackPoint(next: Cell | null) {
@@ -216,7 +226,8 @@ export function App() {
   }
 
   return (
-    <div className="workbench" ref={shell}>
+    <>
+    <div className="workbench" ref={shell} hidden={exploring}>
       <TopBar
         version={packageInfo.version}
         worldName={name}
@@ -229,6 +240,7 @@ export function App() {
         onRedo={() => travel('redo')}
         onCapture={() => void screenshot()}
         onExperiment={() => experimentDialog.current?.showModal()}
+        onExplore={() => changeMode(true)}
         materialsOpen={materialsOpen}
         inspectorOpen={inspectorOpen}
         fullscreen={fullscreen}
@@ -304,5 +316,7 @@ export function App() {
       <ExperimentDialog dialogRef={experimentDialog} samples={sandbox.samples} recording={sandbox.recording} onToggle={sandbox.toggleRecording} notes={notes} onNotes={setNotes} />
       {scenePanel && <SceneDialog key={scenePanel} mode={scenePanel} name={name} notes={notes} create={createScene} onLoaded={switchWorld} onNew={(template) => switchWorld(undefined, template)} onSaved={applyMetadata} onClose={() => setScenePanel(null)} />}
     </div>
+    {exploring && <Valley onLab={() => changeMode(false)} />}
+    </>
   )
 }

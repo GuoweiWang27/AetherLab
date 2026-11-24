@@ -2,6 +2,7 @@
 @import './panels.css';
 @import './chemistry.css';
 @import './scenes.css';
+@import './adventure.css';
 
 :root {
   color-scheme: dark;

@@ -1,5 +1,5 @@
 import {
-  BookOpen, Camera, ChartNoAxesCombined, ChevronRight, ClipboardPaste, Copy, FilePlus2, FolderOpen,
+  BookOpen, Camera, ChartNoAxesCombined, ChevronRight, ClipboardPaste, Compass, Copy, FilePlus2, FolderOpen,
   Maximize, Minimize, PanelLeftOpen, PanelRightOpen, Redo2, Save, Settings2, Undo2,
 } from 'lucide-react'
 import { brush, tools } from './tools'
@@ -17,6 +17,7 @@ interface TopBarProps {
   onRedo: () => void
   onCapture: () => void
   onExperiment: () => void
+  onExplore: () => void
   materialsOpen: boolean
   inspectorOpen: boolean
   fullscreen: boolean
@@ -61,6 +62,7 @@ export function TopBar(props: TopBarProps) {
       </div>
 
       <div className="top-controls">
+        <button type="button" className="explore-entry" onClick={props.onExplore}><Compass /> 探索模式</button>
         {!props.materialsOpen && (
           <button type="button" className="icon-button" aria-label="展开材料库" aria-controls="materials-panel" aria-expanded={false} title="展开材料库" onClick={props.onMaterials}>
             <PanelLeftOpen />

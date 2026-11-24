@@ -25,7 +25,7 @@ function applyBrush(world: World, from: Cell, to: Cell, radius: number, effect: 
   }
 }
 
-export function useSandbox() {
+export function useSandbox(active: boolean) {
   const [world] = useState(() => new World())
   const [history] = useState(() => new EditHistory())
   const [recording, setRecording] = useState(false)
@@ -39,7 +39,7 @@ export function useSandbox() {
 
   useEffect(() => {
     const surface = canvas.current
-    if (!surface) return
+    if (!surface || !active) return
 
     const draw = createWorldRenderer(surface, world, view)
     const clock = new SimulationClock()
@@ -98,7 +98,7 @@ export function useSandbox() {
       cancelAnimationFrame(frameId)
       document.removeEventListener('visibilitychange', resetTiming)
     }
-  }, [world, running, speed, view, recording])
+  }, [world, running, speed, view, recording, active])
 
   const publishWorld = useCallback(() => {
     setMetrics((previous) => ({ ...previous, count: world.count, tick: world.tick }))
