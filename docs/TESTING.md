@@ -16,3 +16,5 @@
 先运行 `npm run build`。安装 Playwright Chromium 用 `npx playwright install chromium`。也可使用现有 Edge，在 PowerShell 执行 `$env:AETHERLAB_BROWSER_CHANNEL = 'msedge'` 后运行浏览器测试。运行前释放 4173 端口，Playwright 会自行启动和关闭预览服务器。
 
 浏览器测试覆盖 2560×1440、850×650 与 390×844，也验证固体下落、离线燃烧与热成像、离线溶解和真实反应标记、清空反应记录及百科搜索。Phase 6 增加几何绘制、选区复制粘贴与撤销、离线存档跨刷新恢复、文件导入导出、坏文件防护、图表和 PNG 下载。测速条件见 [性能记录](PERFORMANCE.md)。
+
+Phase 7 的定向检查可运行 `npm run test:e2e -- adventure.spec.ts`。测试在断网 HTML 中从调查供水走到开门，并检查两次刷新后进度、图鉴解锁、自由实验室切换和 390px 宽窗口下的屏幕移动按钮。单元测试覆盖交互距离、装置依赖、真实反应事件与盐量守恒。
