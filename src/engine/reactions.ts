@@ -8,6 +8,7 @@ export type ContactReaction =
 
 export const reactions: readonly ContactReaction[] = [
   { id: 'water-douses-fire', neighbor: M.Water, action: 'extinguish' },
+  { id: 'water-douses-fire', neighbor: M.Saltwater, action: 'extinguish' },
   { id: 'wood-ignites', neighbor: M.Wood, action: 'ignite', chance: 0.28 },
   { id: 'oil-ignites', neighbor: M.Oil, action: 'ignite', chance: 0.36 },
   { id: 'oxygen-feeds-fire', neighbor: M.Oxygen, action: 'oxidize', chance: 0.05 },

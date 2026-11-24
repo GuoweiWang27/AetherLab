@@ -4,6 +4,7 @@ import { minimumTemperature } from '../engine/thermal'
 import { thermalPixels } from './thermalPalette'
 import { reactionLegend } from '../engine/reactionCatalog'
 import { reactionHighlightTicks } from '../engine/reactionActivity'
+import { saltCapacity } from '../engine/solution'
 
 export type ViewMode = 'material' | 'thermal' | 'reaction'
 
@@ -29,6 +30,26 @@ for (const { code, color, opacity = 1 } of materials) {
     paletteBytes.set([red * shade, green * shade, blue * shade, 255 * opacity], (code * shades.length + index) * 4)
     mutedBytes.set([red * 0.7, green * 0.7, blue * 0.7, 142 * opacity], (code * shades.length + index) * 4)
   })
+}
+
+const solutionBytes = new Uint8ClampedArray((saltCapacity + 1) * shades.length * 4)
+const solutionPalette = new Uint32Array(solutionBytes.buffer)
+const mutedSolutionBytes = new Uint8ClampedArray((saltCapacity + 1) * 4)
+const mutedSolutionPalette = new Uint32Array(mutedSolutionBytes.buffer)
+for (let mass = 0; mass <= saltCapacity; mass++) {
+  const ratio = Math.sqrt(mass / saltCapacity)
+  for (let shade = 0; shade < shades.length; shade++) {
+    const index = (mass * shades.length + shade) * 4
+    for (let channel = 0; channel < 3; channel++) {
+      const water = paletteBytes[(MaterialId.Water * shades.length + shade) * 4 + channel]!
+      const brine = paletteBytes[(MaterialId.Saltwater * shades.length + shade) * 4 + channel]!
+      const color = water + (brine - water) * ratio
+      solutionBytes[index + channel] = color
+      if (shade === 0) mutedSolutionBytes[mass * 4 + channel] = color * 0.7
+    }
+    solutionBytes[index + 3] = 255
+  }
+  mutedSolutionBytes[mass * 4 + 3] = 142
 }
 
 const signalAges = 6
@@ -66,13 +87,16 @@ export function createWorldRenderer(canvas: HTMLCanvasElement, world: World, vie
       const phase = active ? world.tick >>> 2 : -1
       if (rendered === world.revision && renderedPhase === phase && renderedTotal === world.activity.total) return
       const cells = world.data
+      const salt = world.saltMass
       const ticks = world.activity.markedTicks
       const kinds = world.activity.markedKinds
       for (let index = 0; index < cells.length; index++) {
         const time = active ? ticks[index]! : 0
         const age = world.tick + 1 - time
         const signal = time && age < reactionHighlightTicks ? signalPalette[kinds[index]!]?.[age >>> 3] : undefined
-        pixels[index] = signal ?? mutedPalette[cells[index]! * shades.length] ?? 0
+        const material = cells[index]!
+        const base = material === MaterialId.Saltwater ? mutedSolutionPalette[salt[index]!] : mutedPalette[material * shades.length]
+        pixels[index] = signal ?? base ?? 0
       }
       context.putImageData(image, 0, 0)
       rendered = world.revision
@@ -86,12 +110,14 @@ export function createWorldRenderer(canvas: HTMLCanvasElement, world: World, vie
     if (rendered === world.revision && renderedPhase === phase) return
     const cells = world.data
     const lives = world.lifetimes
+    const salt = world.saltMass
     for (let index = 0; index < cells.length; index++) {
       const material = cells[index] ?? MaterialId.Air
       const shade = ((Math.imul(index ^ (index >>> 8), 0x9e3779b1)) >>> 28) & 3
       const flameShade = (shade + phase) & 3
       if (material === MaterialId.Fire) pixels[index] = flameColors[flameShade] ?? 0
       else if (burnable[material] && lives[index]) pixels[index] = emberColors[flameShade] ?? 0
+      else if (material === MaterialId.Saltwater) pixels[index] = solutionPalette[salt[index]! * shades.length + shade] ?? 0
       else pixels[index] = palette[material * shades.length + shade] ?? 0
     }
     context.putImageData(image, 0, 0)

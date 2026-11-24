@@ -91,3 +91,39 @@ test('uses the stirrer offline and labels dissolution accelerated by stirring', 
   await expect(page.getByText('搅拌', { exact: true }).first()).toBeVisible()
   await expect(page.getByLabel('反应类型图例')).toContainText('搅拌加速')
 })
+
+test('diffuses brine across a pool and displays its real concentration offline', async ({ page, context }) => {
+  await context.setOffline(true)
+  await page.goto(new URL('../../AetherLab.html', import.meta.url).href)
+  await page.getByRole('button', { name: '暂停模拟' }).click()
+
+  async function line(x: number, y: number, endX: number, endY: number) {
+    const start = await pointOnCanvas(page, x, y)
+    const end = await pointOnCanvas(page, endX, endY)
+    await page.mouse.move(start.x, start.y)
+    await page.mouse.down()
+    await page.mouse.move(end.x, end.y)
+    await page.mouse.up()
+  }
+
+  await page.getByRole('button', { name: '墙体 Wall', exact: true }).click()
+  await line(194, 264, 194, 287)
+  await line(256, 264, 256, 287)
+  await page.getByRole('button', { name: '水 Water', exact: true }).click()
+  await line(216, 284, 242, 284)
+  await page.getByRole('button', { name: '盐水 Saltwater', exact: true }).click()
+  await line(204, 284, 206, 284)
+
+  const probe = await pointOnCanvas(page, 223, 286)
+  await page.mouse.move(probe.x, probe.y)
+  const salinity = page.getByTestId('cell-salinity')
+  await expect(salinity).toHaveText('0.0%')
+  const pixelColor = () => page.getByTestId('world-pixels').evaluate((canvas: HTMLCanvasElement) =>
+    [...(canvas.getContext('2d')?.getImageData(223, 286, 1, 1).data ?? [])])
+  const fresh = await pixelColor()
+  await page.getByRole('combobox', { name: '模拟速度' }).selectOption('4')
+  await page.getByRole('button', { name: '继续模拟' }).click()
+  await page.mouse.move(probe.x, probe.y)
+  await expect.poll(async () => Number.parseFloat((await salinity.textContent()) ?? ''), { timeout: 9000 }).toBeGreaterThan(2)
+  await expect.poll(pixelColor).not.toEqual(fresh)
+})

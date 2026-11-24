@@ -2,9 +2,10 @@ import { MaterialId, materialRules, materials } from './materials'
 import { combustion, reactionsByNeighbor } from './reactions'
 import { solid, SolidGravity } from './solidGravity'
 import { ambientTemperature, phaseCapable, phaseTransition, ThermalField } from './thermal'
-import { chemicalSources, matchChemistry } from './chemistry'
+import { chemicalSources, matchChemistry, minimumReactionTemperatures } from './chemistry'
 import { ReactionActivity } from './reactionActivity'
 import { Stirring } from './stirring'
+import { diffuseSalt, initialSalt, isAqueous, saltCapacity } from './solution'
 
 export const worldSize = { width: 512, height: 288 } as const
 export const defaultSeed = 0xa37e2026
@@ -27,6 +28,8 @@ export class World {
   readonly activity: ReactionActivity
   private readonly stirring: Stirring
   private chemicalCount = 0
+  private brineCount = 0
+  private readonly salt: Uint16Array
   private checkedTemperature = -1
   private solidCount = 0
   private gravityDirty = false
@@ -53,6 +56,7 @@ export class World {
     this.heat = new ThermalField(width, this.cells.length)
     this.activity = new ReactionActivity(width, this.cells.length)
     this.stirring = new Stirring(width, this.cells.length)
+    this.salt = new Uint16Array(this.cells.length)
     this.seed = seed >>> 0 || defaultSeed
     this.randomState = this.seed
   }
@@ -60,6 +64,7 @@ export class World {
   get data(): Readonly<Uint8Array> { return this.cells }
   get lifetimes(): Readonly<Uint8Array> { return this.lives }
   get temperatures(): Readonly<Float32Array> { return this.heat.values }
+  get saltMass(): Readonly<Uint16Array> { return this.salt }
   get thermalRevision() { return this.heat.revision }
   get hasTemperatureChanges() { return this.heat.active }
   get hasFlames() { return this.hotCount !== 0 }
@@ -69,6 +74,12 @@ export class World {
 
   read(x: number, y: number): MaterialId | null {
     return this.contains(x, y) ? this.cells[y * this.width + x] as MaterialId : null
+  }
+
+  readSalinity(x: number, y: number): number | null {
+    if (!this.contains(x, y)) return null
+    const index = y * this.width + x
+    return isAqueous(this.cells[index]!) ? this.salt[index]! / saltCapacity : null
   }
 
   readTemperature(x: number, y: number): number | null {
@@ -142,6 +153,7 @@ export class World {
     this.stirring.clear()
     if (this.particleCount) {
       this.cells.fill(MaterialId.Air)
+      this.salt.fill(0)
       this.lives.fill(0)
       this.particleCount = 0
       this.mobileCount = 0
@@ -149,6 +161,7 @@ export class World {
       this.hotCount = 0
       this.solidCount = 0
       this.chemicalCount = 0
+      this.brineCount = 0
       this.gravityDirty = false
       this.looseSupport = false
       this.revisionValue++
@@ -200,8 +213,14 @@ export class World {
       const phaseChanged = this.changePhases()
       changed ||= phaseChanged
     }
+    if (this.brineCount > 0 && !(this.tickValue & 1)) {
+      const diffused = diffuseSalt(this.cells, this.salt, this.stirring.until, this.width, this.tickValue, this.markBrine)
+      changed ||= diffused
+    }
     if (changed || mobileMoved) this.revisionValue++
   }
+
+  private readonly markBrine = (index: number) => { this.write(index, MaterialId.Saltwater, true) }
 
   private changePhases() {
     let changed = false
@@ -231,16 +250,31 @@ export class World {
       stamp: this.stamp,
       tick: this.tickValue,
       stirredUntil: this.stirring.until,
+      salt: this.salt,
       random: () => this.random(),
     }
     const sources = chemicalSources
+    const minimums = minimumReactionTemperatures
+    const temperatures = this.heat.values
     for (let index = 0; index < this.cells.length; index++) {
-      if (!sources[this.cells[index]!]) continue
+      const material = this.cells[index]!
+      if (!sources[material] || temperatures[index]! < minimums[material]!) continue
       const result = matchChemistry(index, conditions)
       if (!result) continue
       const { recipe, target, temperature, catalyzed, stirred } = result
-      this.write(index, recipe.products[0], true)
-      this.write(target, recipe.products[1], true)
+      const sourceSalt = this.salt[index]!
+      if (recipe.transfersSalt) {
+        const mixedBefore = this.salt[target]!
+        const dissolved = Math.min(sourceSalt, saltCapacity - mixedBefore)
+        if (dissolved === sourceSalt) this.write(index, recipe.products[0], true)
+        this.write(target, recipe.products[1], true)
+        this.salt[index] = sourceSalt - dissolved
+        this.salt[target] = mixedBefore + dissolved
+      } else {
+        this.write(index, recipe.products[0], true)
+        this.write(target, recipe.products[1], true)
+        this.salt[index] = sourceSalt
+      }
       this.heat.set(target, temperature)
       this.updated[index] = this.stamp
       this.updated[target] = this.stamp
@@ -259,6 +293,12 @@ export class World {
     this.lives[target] = this.lives[source] ?? 0
     this.lives[source] = displacedLife
     this.heat.swap(source, target)
+    const displacedSalt = this.salt[target]!
+    const sourceSalt = this.salt[source]!
+    if (displacedSalt !== sourceSalt) {
+      this.salt[target] = sourceSalt
+      this.salt[source] = displacedSalt
+    }
     this.updated[target] = this.stamp
     if (displaced !== MaterialId.Air) this.updated[source] = this.stamp
   }
@@ -272,6 +312,8 @@ export class World {
     if (old === material) return false
     this.setLife(index, 0)
     this.cells[index] = material
+    this.salt[index] = initialSalt(material)
+    this.brineCount += Number(material === MaterialId.Saltwater) - Number(old === MaterialId.Saltwater)
     if (!preserveTemperature) this.heat.reset(index, material)
     const transient = materialRules[material].transient
     if (transient) {

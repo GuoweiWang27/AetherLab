@@ -39,6 +39,7 @@ export function App() {
   const cellMaterial = cellCode === null ? undefined : materialRules[cellCode]
   const cellBurning = point !== null && sandbox.world.isBurning(point.x, point.y)
   const cellTemperature = point && sandbox.world.readTemperature(point.x, point.y)
+  const cellSalinity = point && sandbox.world.readSalinity(point.x, point.y)
   const specialTool = tool === 'heat' || tool === 'cool' || tool === 'stir'
   const brushColor = specialTool ? { heat: '#ff9d6a', cool: '#79bfff', stir: '#5fd8ff' }[tool] : material.color
 
@@ -142,7 +143,7 @@ export function App() {
           }}
         />
         <div className="inspector-slot" hidden={!inspectorOpen}>
-          <Inspector material={material} point={point} cellMaterial={cellMaterial} cellBurning={cellBurning} cellTemperature={cellTemperature} activity={sandbox.view === 'reaction' ? sandbox.world.activity : undefined} onClose={() => setInspectorOpen(false)} />
+          <Inspector material={material} point={point} cellMaterial={cellMaterial} cellBurning={cellBurning} cellTemperature={cellTemperature} cellSalinity={cellSalinity} activity={sandbox.view === 'reaction' ? sandbox.world.activity : undefined} onClose={() => setInspectorOpen(false)} />
         </div>
       </div>
 

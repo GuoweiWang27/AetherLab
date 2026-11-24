@@ -13,11 +13,12 @@ interface InspectorProps {
   cellMaterial: Material | undefined
   cellBurning: boolean
   cellTemperature: number | null
+  cellSalinity: number | null
   activity?: ReactionActivity
   onClose: () => void
 }
 
-export function Inspector({ material, point, cellMaterial, cellBurning, cellTemperature, activity, onClose }: InspectorProps) {
+export function Inspector({ material, point, cellMaterial, cellBurning, cellTemperature, cellSalinity, activity, onClose }: InspectorProps) {
   const category = categories.find((item) => item.id === material.category)
 
   return (
@@ -55,6 +56,7 @@ export function Inspector({ material, point, cellMaterial, cellBurning, cellTemp
           </dl>
           <p className="cell-note" data-testid="cell-material">当前格点：{cellMaterial?.name ?? '—'}</p>
           <p className="cell-note">实时温度 <code data-testid="cell-temperature">{cellTemperature === null ? '—' : `${cellTemperature.toFixed(1)} °C`}</code></p>
+          {cellSalinity !== null && <p className="cell-note">盐浓度（模拟） <code data-testid="cell-salinity">{(cellSalinity * 100).toFixed(1)}%</code></p>}
           {cellBurning && <p className="cell-burning">燃烧中</p>}
         </section>
         </>}

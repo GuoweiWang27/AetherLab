@@ -6,6 +6,8 @@ v0.5.0 · Phase 5 · `develop`。用 `git log -1 --oneline` 核对最近提交�
 
 按用户反馈，Phase 5 已增加搅拌工具（`S`）。它会交换湿区内的局部格点状态并短时间提高溶解几率。Phase 6 保存格式设计需要决定是否保留搅拌标记的剩余步数和笔刷相位。
 
+盐量现在由独立的 `Uint16Array` 存储，随单元格移动，并在相连的水格中扩散。Phase 6 世界格式应保留完整盐量，以便淡盐水与析出的部分盐粒准确恢复。
+
 体验入口为项目根目录可直接双击的 `AetherLab.html`。它是构建产物，新检出时用 `npm run build:offline`、Windows 安装脚本或常规构建生成。改动应用后重建可同步离线版本。
 
 下一会话先读 [AGENTS](../AGENTS.md)、[状态](PROJECT_STATUS.md)、[待办](TODO.md)和反馈。检查分支及工作区，重跑 `npm run check`。如涉及页面、启动或构建，按 [测试说明](TESTING.md)重跑浏览器测试。

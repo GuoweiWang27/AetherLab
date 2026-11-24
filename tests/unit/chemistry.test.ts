@@ -3,6 +3,7 @@ import { chemistryRecipes, reactionProbability } from '../../src/engine/chemistr
 import { MaterialId as M } from '../../src/engine/materials'
 import { ReactionActivity, reactionHistoryLimit } from '../../src/engine/reactionActivity'
 import { reactionCodes } from '../../src/engine/reactionCatalog'
+import { saltCapacity } from '../../src/engine/solution'
 import { World } from '../../src/engine/world'
 
 function mixture(seed: number, catalyst = false, temperature = 20) {
@@ -17,10 +18,9 @@ function mixture(seed: number, catalyst = false, temperature = 20) {
 }
 
 function units(world: World) {
-  let salt = 0
+  const salt = world.saltMass.reduce((total, amount) => total + amount, 0) / saltCapacity
   let water = 0
   for (const material of world.data) {
-    if (material === M.Salt || material === M.Saltwater) salt++
     if (material === M.Water || material === M.Steam || material === M.Ice || material === M.Saltwater) water++
   }
   return [salt, water]

@@ -2,6 +2,7 @@ import { MaterialId as M, materials } from './materials'
 import type { MaterialId } from './materials'
 import type { ReactionId } from './reactionCatalog'
 import { stirringFactor } from './stirring'
+import { isAqueous, saltCapacity } from './solution'
 
 interface Recipe {
   id: ReactionId
@@ -14,6 +15,7 @@ interface Recipe {
   warmerChance?: { start: number; perDegree: number; extraMax: number }
   catalyst?: { material: MaterialId; factor: number }
   stirringFactor?: number
+  transfersSalt?: boolean
 }
 
 export const chemistryRecipes: readonly Recipe[] = [
@@ -22,6 +24,7 @@ export const chemistryRecipes: readonly Recipe[] = [
     warmerChance: { start: 20, perDegree: 0.004, extraMax: 0.24 },
     catalyst: { material: M.Catalyst, factor: 3 },
     stirringFactor,
+    transfersSalt: true,
   },
   {
     id: 'brine-crystallizes', source: M.Saltwater, contact: M.Air, products: [M.Salt, M.Steam],
@@ -31,6 +34,8 @@ export const chemistryRecipes: readonly Recipe[] = [
 
 const recipesBySource = materials.map(({ code }) => chemistryRecipes.filter(({ source }) => code === source))
 export const chemicalSources = Uint8Array.from(recipesBySource, (recipes) => Number(recipes.length > 0))
+export const minimumReactionTemperatures = Float32Array.from(recipesBySource, (recipes) =>
+  recipes.reduce((minimum, recipe) => Math.min(minimum, recipe.minimumTemperature ?? -Infinity), Infinity))
 
 export function reactionProbability(recipe: Recipe, temperature: number, catalyzed: boolean, stirred = false) {
   const warmer = recipe.warmerChance
@@ -48,6 +53,7 @@ interface Conditions {
   stamp: number
   tick: number
   stirredUntil: Readonly<Uint32Array>
+  salt: Readonly<Uint16Array>
   random: () => number
 }
 
@@ -68,7 +74,7 @@ function touches(index: number, material: MaterialId, { width, cells }: Conditio
 }
 
 export function matchChemistry(index: number, conditions: Conditions) {
-  const { cells, temperatures, updated, stamp, tick, stirredUntil, width, random } = conditions
+  const { cells, temperatures, updated, stamp, tick, stirredUntil, salt, width, random } = conditions
   const material = cells[index] as MaterialId
   const recipes = recipesBySource[material]
   if (!recipes?.length || updated[index] === stamp) return undefined
@@ -79,7 +85,10 @@ export function matchChemistry(index: number, conditions: Conditions) {
     const start = attempts === 1 ? 0 : Math.floor(random() * attempts)
     for (let attempt = 0; attempt < attempts; attempt++) {
       const target = neighbor(index, (start + attempt) & 3, width, cells.length)
-      if (target < 0 || updated[target] === stamp || cells[target] !== recipe.contact) continue
+      if (target < 0 || updated[target] === stamp) continue
+      if (recipe.transfersSalt) {
+        if (!isAqueous(cells[target]!) || salt[target]! >= saltCapacity) continue
+      } else if (cells[target] !== recipe.contact) continue
       const temperature = recipe.aboveOnly ? temperatures[index]! : (temperatures[index]! + temperatures[target]!) / 2
       const catalyst = recipe.catalyst?.material
       const catalyzed = catalyst !== undefined && (touches(index, catalyst, conditions) || touches(target, catalyst, conditions))
