@@ -1,5 +1,6 @@
 import { MaterialId, materialRules, materials } from './materials'
 import { combustion, reactionsByNeighbor } from './reactions'
+import { solid, SolidGravity } from './solidGravity'
 
 export const worldSize = { width: 512, height: 288 } as const
 export const defaultSeed = 0xa37e2026
@@ -17,6 +18,10 @@ export class World {
   private readonly cells: Uint8Array
   private readonly updated: Uint32Array
   private readonly lives: Uint8Array
+  private readonly gravity: SolidGravity
+  private solidCount = 0
+  private gravityDirty = false
+  private looseSupport = false
   private readonly neighbors = new Int32Array(4)
   private readonly seed: number
   private randomState: number
@@ -35,6 +40,7 @@ export class World {
     this.cells = new Uint8Array(width * height)
     this.updated = new Uint32Array(this.cells.length)
     this.lives = new Uint8Array(this.cells.length)
+    this.gravity = new SolidGravity(width, this.cells)
     this.seed = seed >>> 0 || defaultSeed
     this.randomState = this.seed
   }
@@ -97,6 +103,9 @@ export class World {
       this.mobileCount = 0
       this.timedCount = 0
       this.hotCount = 0
+      this.solidCount = 0
+      this.gravityDirty = false
+      this.looseSupport = false
       this.revisionValue++
     }
     this.tickValue = 0
@@ -105,13 +114,20 @@ export class World {
 
   step() {
     this.tickValue++
-    if (this.mobileCount === 0 && this.timedCount === 0) return
+    if (this.mobileCount === 0 && this.timedCount === 0 && !this.gravityDirty) return
 
     this.stamp = ((this.stamp + 1) >>> 0) || 1
     if (this.stamp === 1) this.updated.fill(0)
     let changed = this.timedCount > 0 && this.ageCells()
+    if (this.gravityDirty) {
+      const result = this.gravity.step(this.swap)
+      this.gravityDirty = result.moved
+      this.looseSupport = result.looseSupport
+      changed ||= result.moved
+    }
+    let mobileMoved = false
 
-    for (let y = this.height - 1; y >= 0; y--) {
+    for (let y = this.mobileCount ? this.height - 1 : -1; y >= 0; y--) {
       const scan = this.direction()
       const start = scan === 1 ? 0 : this.width - 1
       const end = scan === 1 ? this.width : -1
@@ -123,19 +139,24 @@ export class World {
         const target = this.destination(x, y, index, material)
         if (target < 0) continue
 
-        const displaced = this.cells[target] as MaterialId
-        this.cells[target] = material
-        this.cells[index] = displaced
-        const displacedLife = this.lives[target] ?? 0
-        this.lives[target] = this.lives[index] ?? 0
-        this.lives[index] = displacedLife
-        this.updated[target] = this.stamp
-        if (displaced !== MaterialId.Air) this.updated[index] = this.stamp
-        changed = true
+        this.swap(index, target)
+        mobileMoved = true
       }
     }
 
-    if (changed) this.revisionValue++
+    if (this.looseSupport && mobileMoved) this.gravityDirty = true
+    if (changed || mobileMoved) this.revisionValue++
+  }
+
+  private readonly swap = (source: number, target: number) => {
+    const displaced = this.cells[target] as MaterialId
+    this.cells[target] = this.cells[source] as MaterialId
+    this.cells[source] = displaced
+    const displacedLife = this.lives[target] ?? 0
+    this.lives[target] = this.lives[source] ?? 0
+    this.lives[source] = displacedLife
+    this.updated[target] = this.stamp
+    if (displaced !== MaterialId.Air) this.updated[source] = this.stamp
   }
 
   private contains(x: number, y: number) {
@@ -154,6 +175,8 @@ export class World {
     }
     this.particleCount += Number(material !== MaterialId.Air) - Number(old !== MaterialId.Air)
     this.mobileCount += (mobile[material] ?? 0) - (mobile[old] ?? 0)
+    this.solidCount += (solid[material] ?? 0) - (solid[old] ?? 0)
+    if (solid[material] || solid[old] || this.looseSupport) this.gravityDirty = this.solidCount > 0
     return true
   }
 

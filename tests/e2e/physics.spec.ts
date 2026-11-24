@@ -94,3 +94,17 @@ test('continues pouring while held in place and stops adding grains on release',
   await expect.poll(async () => Number(await tick.textContent())).toBeGreaterThan(before)
   await expect(count).toHaveText(released ?? '')
 })
+
+test('drops a suspended block as one solid when stepping', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: '暂停模拟' }).click()
+  await page.getByRole('button', { name: '石头 Stone' }).click()
+  const position = await screenPoint(page, 200, 100)
+  await page.mouse.click(position.x, position.y)
+  const count = await page.getByTestId('particle-count').textContent()
+  await expect.poll(() => pixelAlpha(page, 200, 92)).toBe(255)
+  await page.getByRole('button', { name: '单步运行' }).click()
+  await expect.poll(() => pixelAlpha(page, 200, 92)).toBe(0)
+  await expect.poll(() => pixelAlpha(page, 200, 109)).toBe(255)
+  await expect(page.getByTestId('particle-count')).toHaveText(count ?? '')
+})

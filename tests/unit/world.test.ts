@@ -37,7 +37,7 @@ describe('grid physics', () => {
   })
 
   it('fills the floor of a container without leakage through its sides', () => {
-    const world = new World(24, 18)
+    const world = new World(24, 17)
     for (let x = 2; x <= 21; x++) world.set(x, 16, M.Wall)
     for (let y = 1; y <= 16; y++) {
       world.set(2, y, M.Wall)
@@ -51,7 +51,7 @@ describe('grid physics', () => {
     expect(count(world, M.Water)).toBe(36)
     expect(count(world, M.Wall)).toBe(50)
     expect(world.read(1, 16)).toBe(M.Air)
-    expect(world.read(20, 17)).toBe(M.Air)
+    expect(world.read(22, 16)).toBe(M.Air)
   })
 
   it('swaps denser sand with confined water without losing or duplicating either cell', () => {
@@ -69,9 +69,13 @@ describe('grid physics', () => {
   })
 
   it('does not cross a sealed diagonal corner', () => {
-    const world = new World(5, 5)
+    const world = new World(5, 3)
+    world.set(0, 2, M.Wall)
+    world.set(0, 1, M.Wall)
     world.set(1, 1, M.Wall)
     world.set(3, 1, M.Stone)
+    world.set(4, 1, M.Stone)
+    world.set(4, 2, M.Stone)
     world.set(2, 2, M.Wall)
     world.set(2, 1, M.Water)
     for (let step = 0; step < 20; step++) world.step()
@@ -101,7 +105,7 @@ describe('grid physics', () => {
   it('samples both diagonal directions without a persistent left or right preference', () => {
     let left = 0
     for (let seed = 1; seed <= 160; seed++) {
-      const world = new World(5, 5, seed * 0x9e3779b1)
+      const world = new World(5, 3, seed * 0x9e3779b1)
       world.set(2, 1, M.Sand)
       world.set(2, 2, M.Wall)
       world.step()

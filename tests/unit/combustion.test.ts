@@ -18,13 +18,13 @@ describe('material and reaction registries', () => {
 describe('combustion', () => {
   it('spreads to adjacent wood and leaves ash and smoke', () => {
     const world = new World(34, 35)
-    for (let x = 6; x <= 22; x++) world.set(x, 22, M.Wood)
-    for (let x = 7; x < 12; x++) world.set(x, 21, M.Fire)
+    for (let x = 6; x <= 22; x++) world.set(x, 34, M.Wood)
+    for (let x = 7; x < 12; x++) world.set(x, 33, M.Fire)
     let distantBurn = false
     let sawSmoke = false
     for (let tick = 0; tick < 240; tick++) {
       world.step()
-      distantBurn ||= world.isBurning(19, 22)
+      distantBurn ||= world.isBurning(19, 34)
       sawSmoke ||= count(world, M.Smoke) > 0
     }
     expect(distantBurn).toBe(true)
@@ -72,6 +72,7 @@ describe('combustion', () => {
         const world = new World(7, 7, seed * 0x9e3779b1)
         world.set(3, 3, M.Fire)
         world.set(2, 3, M.Wood)
+        for (let y = 4; y < 7; y++) world.set(2, y, M.Wall)
         if (oxygen) world.set(3, 4, M.Oxygen)
         world.step()
         if (!oxygen && world.isBurning(2, 3)) inAir++
