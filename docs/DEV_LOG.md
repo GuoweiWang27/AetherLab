@@ -89,3 +89,9 @@
 - Vitest 61/61、Edge 25/25、Lint、TypeScript、Windows 构建和四项自由实验室基准通过。浏览器测试包含鼠标、键盘和触屏模拟。
 - 记录离线 Edge 的运行截图。[铜矿洞穴](screenshots/phase-8-cave.png) · [设备拖放](screenshots/phase-8-devices.png)
 - 洞穴章节等待验收，遗迹与电学装置等待架构确认。
+
+## 2026-11-25 · v0.8.1 · 画框内安装
+
+- 根据用户截图，把设备拖放接到实验画框内。松手后设备吸附，简笔画显示烧瓶、加热板、冷凝器、管路、炉体和铸模。
+- 图中物料与温度颜色来自模拟。离线实拍在第 32 步读到 26 格淡水、31 格盐。[盐水分离台](screenshots/phase-8-apparatus.png)
+- Lint、TypeScript、61 项单元测试、25 项 Edge 浏览器测试和 Windows 离线构建通过。覆盖画框区域吸附、鼠标、触屏及键盘放置。未复测性能基准。

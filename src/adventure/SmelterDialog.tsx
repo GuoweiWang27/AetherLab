@@ -1,12 +1,12 @@
-import { Anvil, Flame, PackageCheck, X } from 'lucide-react'
+import { PackageCheck, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { createWorldRenderer } from '../rendering/worldRenderer'
+import { apparatusSize, createApparatusRenderer } from './apparatusArt'
 import { DeviceBoard } from './DeviceBoard'
 import { buildSmelter, castingGoal, oreCount, smelterOutput, stepSmelter } from './smelting'
 
 const devices = [
-  { id: 'furnace', name: '炉体', slot: '炉座插槽', icon: Flame },
-  { id: 'mold', name: '铸模', slot: '冷却台插槽', icon: Anvil },
+  { id: 'furnace', name: '炉体', slot: '炉座插槽', art: 'furnace', anchor: [26.5, 46, 30] },
+  { id: 'mold', name: '铸模', slot: '冷却台插槽', art: 'mold', anchor: [73.7, 84.4, 28] },
 ] as const
 type Part = typeof devices[number]['id']
 
@@ -26,7 +26,7 @@ export function SmelterDialog({ close, collect }: { close: () => void; collect: 
   useEffect(() => {
     const surface = canvas.current
     if (!surface) return
-    const draw = createWorldRenderer(surface, world, 'material')
+    const draw = createApparatusRenderer(surface, world, 'smelter', furnace && mold)
     draw()
     if (!running) return
     const interval = window.setInterval(() => {
@@ -43,12 +43,10 @@ export function SmelterDialog({ close, collect }: { close: () => void; collect: 
     <dialog ref={dialog} className="valley-dialog separator-dialog" aria-labelledby="smelter-title" onClose={close}>
       <header><div><span className="valley-kicker">铜矿洞穴</span><h2 id="smelter-title">铜矿熔炼台</h2></div>
         <form method="dialog"><button className="valley-icon" aria-label="关闭熔炼台"><X /></button></form></header>
-      <p>把部件拖到对应插槽，等铜矿在炉内升温后入模。让铸件冷却，才能带去修轨道。</p>
-      <DeviceBoard devices={devices} installed={installed} onChange={setInstalled} locked={started} />
-      <div className="separator-scope">
-        <div><span>{furnace && <Flame />}炉内矿样</span><span>{mold && <Anvil />}铸件冷却</span></div>
-        <canvas ref={canvas} width={world.width} height={world.height} role="img" aria-label="铜矿冶炼模拟画布" />
-      </div>
+      <p>把炉体和铸模拖进下方画框，等矿样升温入模，再等铜件冷却。</p>
+      <DeviceBoard devices={devices} installed={installed} onChange={setInstalled} locked={started} running={running} captions={['加热区', '铸件冷却区']}>
+        <canvas ref={canvas} className="apparatus-canvas" width={apparatusSize.width * 2} height={apparatusSize.height * 2} role="img" aria-label="铜矿冶炼模拟画布" />
+      </DeviceBoard>
       <div className="separator-output">
         <span>炉区 <strong>{Math.round(output.maximum)}</strong> °C</span>
         <span>已入模 <strong>{output.formed}</strong> / {oreCount}</span>

@@ -1,21 +1,40 @@
 import { useRef, useState } from 'react'
-import type { LucideIcon } from 'lucide-react'
-import type { PointerEvent } from 'react'
+import type { PointerEvent, ReactNode } from 'react'
+import type { DeviceArt } from './apparatusArt'
+import { DevicePicture } from './DevicePicture'
 
-export interface Device<Id extends string> { id: Id; name: string; slot: string; icon: LucideIcon }
+interface Device<Id extends string> {
+  id: Id
+  name: string
+  slot: string
+  art: DeviceArt
+  anchor: readonly [x: number, y: number, width: number]
+}
 
-export function DeviceBoard<Id extends string>({ devices, installed, onChange, locked }: {
+export function DeviceBoard<Id extends string>({ devices, installed, onChange, locked, running, captions, children }: {
   devices: readonly Device<Id>[]
   installed: readonly Id[]
   onChange: (ids: Id[]) => void
   locked: boolean
+  running: boolean
+  captions: readonly [string, string]
+  children: ReactNode
 }) {
   const gesture = useRef<{ id: Id; pointer: number; x: number; y: number } | null>(null)
+  const stage = useRef<HTMLDivElement>(null)
   const [ghost, setGhost] = useState<{ id: Id; x: number; y: number } | null>(null)
   const [selected, setSelected] = useState<Id | null>(null)
   const [message, setMessage] = useState('')
   const [hover, setHover] = useState<string | null>(null)
-  const targetAt = (x: number, y: number) => document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-device-slot]')?.dataset.deviceSlot
+  function targetAt(x: number, y: number) {
+    const element = document.elementFromPoint(x, y)
+    const slot = element?.closest<HTMLElement>('[data-device-slot]')?.dataset.deviceSlot
+    if (slot) return slot
+    const frame = stage.current
+    if (!element || !frame?.contains(element)) return undefined
+    const { left, width } = frame.getBoundingClientRect()
+    return devices.find(({ anchor: [anchorX] }) => (anchorX < 50) === (x < left + width / 2))?.id
+  }
 
   function drop(id: Id, target: string | undefined) {
     const device = devices.find((part) => part.id === id)!
@@ -58,7 +77,6 @@ export function DeviceBoard<Id extends string>({ devices, installed, onChange, l
   }
 
   function part(device: Device<Id>) {
-    const Icon = device.icon
     const fitted = installed.includes(device.id)
     return (
       <button type="button" className="device-part" data-grabbed={ghost?.id === device.id || selected === device.id}
@@ -72,13 +90,13 @@ export function DeviceBoard<Id extends string>({ devices, installed, onChange, l
             setMessage(`已选中${device.name}，用 Tab 选择插槽或部件架。`)
           }
         }}>
-        <Icon />{device.name}
+        <DevicePicture art={device.art} running={fitted && running} />
+        {fitted ? <span className="device-mounted-name">{device.name}</span> : <span>{device.name}</span>}
       </button>
     )
   }
 
   const floating = devices.find((device) => device.id === ghost?.id)
-  const GhostIcon = floating?.icon
   return (
     <div className="device-board" onKeyDown={(event) => {
       if (event.key === 'Escape' && selected) {
@@ -96,21 +114,26 @@ export function DeviceBoard<Id extends string>({ devices, installed, onChange, l
           if (!event.detail) { drop(selected, 'tray'); setSelected(null) }
         }}>放回部件架</button>}
       </div>
-      <div className="device-slots">
-        {devices.map((device) => (
-          <div key={device.id} className="device-slot" data-device-slot={device.id}
-            data-target={hover === device.id && ghost?.id === device.id}
-            data-invalid={hover === device.id && ghost?.id !== device.id}>
-            <span>{device.slot}</span>
-            {installed.includes(device.id) ? part(device) : <button type="button" className="device-empty" disabled={locked}
-              aria-label={device.slot} aria-keyshortcuts="Enter Space" onClick={(event) => {
-                if (selected && !event.detail) { drop(selected, device.id); setSelected(null) }
-              }}>拖到这里</button>}
-          </div>
-        ))}
+      <div ref={stage} className="separator-scope" data-testid="device-stage">
+        {children}
+        <div className="apparatus-captions" aria-hidden="true"><span>{captions[0]}</span><span>{captions[1]}</span></div>
+        {devices.map((device) => {
+          const [x, y, width] = device.anchor
+          return (
+            <div key={device.id} className="device-slot" data-device-slot={device.id}
+              data-target={hover === device.id && ghost?.id === device.id}
+              data-invalid={hover === device.id && ghost?.id !== device.id}
+              style={{ left: `${x}%`, top: `${y}%`, width: `${width}%` }}>
+              {installed.includes(device.id) ? part(device) : <button type="button" className="device-empty" disabled={locked}
+                aria-label={device.slot} aria-keyshortcuts="Enter Space" onClick={(event) => {
+                  if (selected && !event.detail) { drop(selected, device.id); setSelected(null) }
+                }}><DevicePicture art={device.art} /><span>放置{device.name}</span></button>}
+            </div>
+          )
+        })}
       </div>
       <p className="device-message" role="status">{message}</p>
-      {ghost && GhostIcon && <div aria-hidden="true" className="device-ghost" style={{ left: ghost.x, top: ghost.y }}><GhostIcon />{floating?.name}</div>}
+      {ghost && floating && <div aria-hidden="true" className="device-ghost" style={{ left: ghost.x, top: ghost.y }}><DevicePicture art={floating.art} /></div>}
     </div>
   )
 }
