@@ -40,7 +40,9 @@ export function Core({ save, update, onBack, onLab, summary, onTravel }: {
             : undefined
 
   useEffect(() => {
-    if (benchOpen) workbench.current?.focus()
+    if (!benchOpen || !workbench.current) return
+    workbench.current.focus({ preventScroll: true })
+    workbench.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [benchOpen])
 
   useEffect(() => {
@@ -160,12 +162,17 @@ export function Core({ save, update, onBack, onLab, summary, onTravel }: {
             wiring={save.pulse ?? newRuins.wiring}
             change={(next) => update({ ...save, pulse: next, x: walker.location() })}
             completed={save.charged}
-            record={(cleanRun) => update({
-              ...save,
-              charged: true,
-              cleanCharge: save.cleanCharge || cleanRun,
-              x: walker.location(),
-            })}
+            record={(cleanRun) => {
+              update({
+                ...save,
+                charged: true,
+                cleanCharge: save.cleanCharge || cleanRun,
+                x: walker.location(),
+              })
+              setBenchOpen(false)
+              setNotice('已记录充能结果！前往以太核心柱装入催化晶体并激活核心。')
+              window.scrollTo({ top: 0, behavior: 'smooth' })
+            }}
           />
         </div>}
       </div>

@@ -96,7 +96,9 @@ export function PulseBench({ wiring, change, completed, record }: {
           {running ? '暂停充能' : '启动充能'}
         </button>
         <button type="button" onClick={resetCharge}>重置充能</button>
-        <button type="button" disabled={!state.completed || completed} onClick={() => record(!hadOverheat)}>
+        <button type="button"
+          className={state.completed && !completed ? 'ruins-record-ready' : undefined}
+          disabled={!state.completed || completed} onClick={() => record(!hadOverheat)}>
           记录充能结果
         </button>
         <button type="button" aria-expanded={hint} onClick={() => { setHint(!hint); setExample(false) }}>脉冲提示</button>

@@ -84,7 +84,7 @@ test('restores lighting, regulates temperature, completes transport offline and 
   await expect(button(page, '记录恒温结果')).toBeEnabled({ timeout: 12000 })
   await button(page, '记录恒温结果').click()
   await expect(page.getByRole('heading', { name: '恒温任务已完成' })).toBeVisible()
-  await button(page, '关闭接线台').click()
+  await expect(button(page, '关闭接线台')).toHaveCount(0)
   await walk(page, '输送台', 'a')
   await page.getByRole('button', { name: /打开输送台/ }).click()
   for (const name of ['电池', '开关', '送料器', '回收器']) {

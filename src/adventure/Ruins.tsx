@@ -67,7 +67,9 @@ export function Ruins({ save, update, onBack, onCore, onLab, summary, onTravel }
   }, [power, stable, save.wiring])
 
   useEffect(() => {
-    if (board) workbench.current?.focus()
+    if (!board || !workbench.current) return
+    workbench.current.focus({ preventScroll: true })
+    workbench.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [board])
 
   useEffect(() => {
@@ -194,20 +196,43 @@ export function Ruins({ save, update, onBack, onCore, onLab, summary, onTravel }
       </section>
       {board && <div className="ruins-workbench" ref={workbench} tabIndex={-1}>
         <div className="ruins-board-header"><h2><Lightbulb /> {board === 'water' ? '自动供水' : board === 'transport' ? '定量回收' : board === 'heat' ? '样品恒温' : '检修照明电路'}</h2>
-          <button type="button" onClick={() => setBoard(null)}>关闭接线台</button></div>
+          <button type="button" onClick={() => {
+            if (board === 'heat' && availableHeat > 0 && sample.held >= 120 && !save.regulated) {
+              update({ ...save, regulated: true, x: walker.location() })
+              setNotice('已自动记录恒温结果，可前往输送台继续探索。')
+            }
+            setBoard(null)
+          }}>关闭接线台</button></div>
         {board === 'heat' && <div className="ruins-tools">
           <span>样品温度 <strong>{sample.temperature.toFixed(1)} °C</strong></span>
           <span>目标 {cool}–{warm} °C</span>
           <span>{availableHeat <= 0 ? '加热回路无电流' : sample.demand ? '温控器请求加热' : '温控器已切断加热器'}</span>
-          <button type="button" disabled={availableHeat <= 0 || sample.held < 120 || save.regulated}
-            onClick={() => update({ ...save, regulated: true, x: walker.location() })}>记录恒温结果</button>
+          <button type="button"
+            className={availableHeat > 0 && sample.held >= 120 && !save.regulated ? 'ruins-record-ready' : undefined}
+            disabled={availableHeat <= 0 || sample.held < 120 || save.regulated}
+            onClick={() => {
+              update({ ...save, regulated: true, x: walker.location() })
+              setBoard(null)
+              setNotice('已记录恒温结果，前往输送台继续探索。')
+              window.scrollTo({ top: 0, behavior: 'smooth' })
+            }}>记录恒温结果</button>
         </div>}
         {board === 'water' ? <WaterBench wiring={save.water ?? newRuins.wiring}
           change={(next) => update({ ...save, water: next, x: walker.location() })}
-          completed={!!save.supplied} record={() => update({ ...save, supplied: true, x: walker.location() })} />
+          completed={!!save.supplied} record={() => {
+            update({ ...save, supplied: true, x: walker.location() })
+            setBoard(null)
+            setNotice('已记录自动供水结果！向右走到走廊尽头的深层通道，进入深层能源室。')
+            window.scrollTo({ top: 0, behavior: 'smooth' })
+          }} />
           : board === 'transport' ? <TransportBench wiring={save.transport ?? newRuins.wiring}
           change={(next) => update({ ...save, transport: next, x: walker.location() })}
-          completed={!!save.sorted} record={() => update({ ...save, sorted: true, x: walker.location() })} />
+          completed={!!save.sorted} record={() => {
+            update({ ...save, sorted: true, x: walker.location() })
+            setBoard(null)
+            setNotice('已记录定量回收结果，前往供水台继续探索。')
+            window.scrollTo({ top: 0, behavior: 'smooth' })
+          }} />
           : <CircuitBoard key={board} wiring={board === 'heat' ? wiring : save.wiring} change={(next) => {
           if (board === 'heat') { update({ ...save, heating: next, x: walker.location() }); return }
           setStable(false)

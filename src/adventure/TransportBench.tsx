@@ -73,7 +73,9 @@ export function TransportBench({ wiring, change, completed, record }: {
       <button type="button" disabled={!running && !canRun}
         onClick={() => setRunning(!running)}>{running ? '暂停输送' : '运行批次'}</button>
       <button type="button" onClick={() => { setRunning(false); batchRef.current = initialBatch; setBatch(initialBatch) }}>重置批次</button>
-      <button type="button" disabled={completed || running || !batchComplete(batch, rule)} onClick={record}>记录回收结果</button>
+      <button type="button"
+        className={!completed && !running && batchComplete(batch, rule) ? 'ruins-record-ready' : undefined}
+        disabled={completed || running || !batchComplete(batch, rule)} onClick={record}>记录回收结果</button>
       <span role="status">{limited ? '控制器已切断送料支路。' : live.feederPower < 1 ? '送料支路功率不足。' : running ? '样品正在输送。' : '批次待机。'}</span>
     </div>
     {drained && !batchComplete(batch, rule) && <p role="status">

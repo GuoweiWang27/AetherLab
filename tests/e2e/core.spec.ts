@@ -57,7 +57,7 @@ test('completes the deep core chapter offline with pulse charging, archive log, 
   await expect(button(page, '记录充能结果')).toBeEnabled({ timeout: 20000 })
   await expect(page.getByTestId('pulse-charge')).toHaveText('100.0%')
   await button(page, '记录充能结果').click()
-  await button(page, '关闭中继台').click()
+  await expect(button(page, '关闭中继台')).toHaveCount(0)
 
   await walkCore(page, '以太核心柱')
   await page.keyboard.press('e')

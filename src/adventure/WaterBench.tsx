@@ -152,7 +152,9 @@ export function WaterBench({ wiring, change, completed, record }: {
           else if (!startIssue) setRunning(true)
         }}>{running ? '暂停供水' : '启动供水'}</button>
       <button type="button" onClick={() => { setRunning(false); setAutomaticStop(false); waterRef.current = initialWater; setWater(initialWater) }}>重置水量</button>
-      <button type="button" disabled={completed || running || !route || !automaticStop || !cutoff || water.target !== targetWater}
+      <button type="button"
+        className={!completed && !running && route && automaticStop && cutoff && water.target === targetWater ? 'ruins-record-ready' : undefined}
+        disabled={completed || running || !route || !automaticStop || !cutoff || water.target !== targetWater}
         onClick={record}>记录供水结果</button>
     </div>
     <p role="status">{message || (automaticStop ? '液位达到设定值，水泵已自动停机。' : cutoff ? '探头读数已达到设定值，控制器禁止启动。'
