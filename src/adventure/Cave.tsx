@@ -16,10 +16,12 @@ const discoveries: Record<CaveStage, string> = {
   done: '铜件装进拉杆后，挡住矿车轨道的闸门打开了。',
 }
 
-export function Cave({ save, onSave, onLab }: {
+export function Cave({ save, onSave, onLab, onRuins, foundCircuit }: {
   save: CaveSave
   onSave: (save: CaveSave) => void
   onLab: () => void
+  onRuins: () => void
+  foundCircuit: boolean
 }) {
   const [notice, setNotice] = useState('')
   const [smelting, setSmelting] = useState(false)
@@ -50,7 +52,8 @@ export function Cave({ save, onSave, onLab }: {
     else if (place === 'exit') onSave({ ...save, active: false, x: walking.location() })
     else if (place === 'forge' && stage === 'smelt') setSmelting(true)
     else if (place === 'forge') setNotice(discovered ? '熔炼台已冷却，图鉴里保留着加工流程。' : '熔炼需要铜矿和一份煤。')
-    else if (place === 'gate') setNotice(done ? '闸门已经打开，轨道向更深处延伸。' : '轨道拉杆少了一个铜件，闸门暂时打不开。')
+    else if (place === 'gate' && done) { onSave({ ...save, x: walking.location() }); onRuins() }
+    else if (place === 'gate') setNotice('轨道拉杆少了一个铜件，闸门暂时打不开。')
     else if (place === 'coal') setNotice(hasCoal ? '剩下的煤嵌在坚硬的岩层里。' : '在这里能找到炉子需要的燃料。')
     else if (place === 'ore') setNotice('青绿的矿痕还留在岩壁上。')
   }
@@ -85,7 +88,7 @@ export function Cave({ save, onSave, onLab }: {
         </div>
       </div>
       {smelting && <SmelterDialog close={() => setSmelting(false)} collect={() => { setSmelting(false); advance('repair') }} />}
-      {book && <DiscoveryBook foundSalt foundCopper={discovered} close={() => setBook(false)} />}
+      {book && <DiscoveryBook foundSalt foundCopper={discovered} foundCircuit={foundCircuit} close={() => setBook(false)} />}
       {ending && (
         <dialog ref={endingDialog} className="valley-dialog" aria-labelledby="tracks-title" onClose={() => setEnding(false)}>
           <header><div><span className="valley-kicker">矿车轨道</span><h2 id="tracks-title">铜矿洞穴已完成</h2></div><Check /></header>

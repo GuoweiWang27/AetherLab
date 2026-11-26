@@ -1,0 +1,77 @@
+import { solveCircuit } from '../engine/circuit'
+import type { Wire } from '../engine/circuit'
+import { mapWidth } from './progress'
+
+export const parts = {
+  battery: { name: '电池', terminals: ['正极', '负极'] },
+  switch: { name: '开关', terminals: ['左端', '右端'] },
+  lamp: { name: '检修灯', terminals: ['左端', '右端'] },
+  copper: { name: '铜块', terminals: ['左端', '右端'] },
+  glass: { name: '玻璃块', terminals: ['左端', '右端'] },
+} as const
+export type Part = keyof typeof parts
+export const partIds = Object.keys(parts) as Part[]
+export const terminal = (part: Part, side: number) => `${part}:${side}`
+export const terminalIds = partIds.flatMap((part) => [terminal(part, 0), terminal(part, 1)])
+export const terminalName = (id: string) => {
+  const [part, side] = id.split(':') as [Part, '0' | '1']
+  return parts[part].name + parts[part].terminals[Number(side)]
+}
+export interface Position { x: number; y: number }
+export interface Wiring {
+  layout: Partial<Record<Part, Position>>
+  wires: Wire[]
+  closed: boolean
+  trip: number | null
+}
+export interface RuinsSave { active: boolean; x: number; opened: boolean; wiring: Wiring }
+const key = 'aetherlab.ruins.v1'
+export const newRuins: RuinsSave = { active: false, x: 72, opened: false, wiring: { layout: {}, wires: [], closed: false, trip: null } }
+let session = newRuins
+
+export function readRuins(): RuinsSave {
+  try {
+    const raw = JSON.parse(localStorage.getItem(key) ?? 'null') as RuinsSave | null
+    if (!raw || typeof raw.active !== 'boolean' || typeof raw.opened !== 'boolean' ||
+      !Number.isFinite(raw.x) || raw.x < 12 || raw.x > mapWidth - 12) return newRuins
+    const wiring = raw.wiring
+    if (!wiring?.layout || typeof wiring.layout !== 'object' || Array.isArray(wiring.layout) ||
+      typeof wiring.closed !== 'boolean' || !Array.isArray(wiring.wires) ||
+      wiring.wires.length > 45 || !(wiring.trip === null || Number.isFinite(wiring.trip) && wiring.trip > 0.8 && wiring.trip <= 6)) return newRuins
+    const layout: Wiring['layout'] = {}
+    for (const id of partIds) {
+      const point = wiring.layout[id]
+      if (!point) continue
+      if (!Number.isFinite(point.x) || point.x < 12 || point.x > 88 || !Number.isFinite(point.y) || point.y < 14 || point.y > 86) return newRuins
+      layout[id] = point
+    }
+    const valid = new Set(partIds.filter((id) => layout[id]).flatMap((id) => [terminal(id, 0), terminal(id, 1)]))
+    if (wiring.wires.some((wire) => !Array.isArray(wire) || wire.length !== 2 ||
+      wire[0] === wire[1] || !valid.has(wire[0]) || !valid.has(wire[1]))) return newRuins
+    if (new Set(wiring.wires.map(([a, b]) => a < b ? `${a}-${b}` : `${b}-${a}`)).size !== wiring.wires.length) return newRuins
+    return { active: raw.active, x: raw.x, opened: raw.opened, wiring: protect({ ...wiring, layout }) }
+  } catch {
+    return session
+  }
+}
+
+export function saveRuins(value: RuinsSave) {
+  session = value
+  try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* Keep this session playable. */ }
+}
+
+export function measure(wiring: Wiring, enabled = wiring.trip === null) {
+  const wires = [...wiring.wires]
+  if (wiring.layout.copper) wires.push(['copper:0', 'copper:1'])
+  if (wiring.layout.switch && wiring.closed) wires.push(['switch:0', 'switch:1'])
+  const [lamp, source] = solveCircuit(terminalIds, wires, [
+    { a: 'lamp:0', b: 'lamp:1', ohms: 11 },
+    ...(enabled && wiring.layout.battery ? [{ a: 'battery:0', b: 'battery:1', ohms: 1, emf: 6 }] : []),
+  ])
+  return { voltage: source?.volts ?? 0, current: Math.abs(source?.amps ?? 0), power: lamp?.watts ?? 0 }
+}
+
+export function protect(wiring: Wiring) {
+  const current = measure(wiring).current
+  return wiring.trip === null && current > 0.8 ? { ...wiring, trip: current } : wiring
+}

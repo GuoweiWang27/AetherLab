@@ -28,7 +28,7 @@ export function caveAction(stage: CaveStage, place?: CavePlace): { label: string
   if (place === 'ore') return stage === 'ore' ? { label: '采集铜矿', next: 'coal' } : { label: '观察铜矿脉' }
   if (place === 'coal') return stage === 'coal' ? { label: '采集煤', next: 'smelt' } : { label: '观察煤层' }
   if (place === 'forge') return { label: stage === 'smelt' ? '打开旧熔炼台' : '查看熔炼台' }
-  if (place === 'gate') return stage === 'repair' ? { label: '装上铜件', next: 'done' } : { label: '检查矿车轨道' }
+  if (place === 'gate') return stage === 'repair' ? { label: '装上铜件', next: 'done' } : { label: stage === 'done' ? '进入遗迹' : '检查矿车轨道' }
 }
 
 export interface CaveSave { active: boolean; stage: CaveStage; x: number }

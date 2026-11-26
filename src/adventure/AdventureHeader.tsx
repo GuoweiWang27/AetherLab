@@ -1,4 +1,4 @@
-import { BookOpen, Compass, Droplet, FlaskConical, LockKeyhole, Pickaxe, X } from 'lucide-react'
+import { BookOpen, Compass, Droplet, FlaskConical, Lightbulb, LockKeyhole, Pickaxe, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import packageInfo from '../../package.json' with { type: 'json' }
 
@@ -14,7 +14,7 @@ export function AdventureHeader({ onBook, onLab }: { onBook: () => void; onLab: 
   )
 }
 
-export function DiscoveryBook({ foundSalt, foundCopper, close }: { foundSalt: boolean; foundCopper: boolean; close: () => void }) {
+export function DiscoveryBook({ foundSalt, foundCopper, foundCircuit = false, close }: { foundSalt: boolean; foundCopper: boolean; foundCircuit?: boolean; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => { dialog.current?.showModal() }, [])
 
@@ -24,6 +24,7 @@ export function DiscoveryBook({ foundSalt, foundCopper, close }: { foundSalt: bo
       {foundSalt ? <div className="journal-entry"><Droplet /><div><h3>盐水分离</h3><p>加热让水化为蒸汽，盐留在加热槽。冷凝器把蒸汽转回淡水。</p><p>已发现材料 · 淡水、盐</p></div></div> :
         <div className="journal-entry"><LockKeyhole /><div><h3>尚未发现可记录的流程</h3><p>完成盐水分离实验，图鉴会记下你的第一项发现。</p></div></div>}
       {foundCopper && <div className="journal-entry"><Pickaxe /><div><h3>铜件铸造</h3><p>原生铜是天然存在的金属铜。从矿样中分拣后，熔化金属铜，将铜液注入铸模并冷却凝固。</p><p>已发现材料 · 原生铜、煤、铜件</p></div></div>}
+      {foundCircuit && <div className="journal-entry"><Lightbulb /><div><h3>闭合直流回路</h3><p>闭合开关使电流流经检修灯，灯将电能转化为光和热。</p></div></div>}
     </dialog>
   )
 }
