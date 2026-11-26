@@ -204,3 +204,93 @@ export function paintCave(c: Context, mined: boolean, bareCoal: boolean, gateOpe
   block(c, '#94908b', 443, 173, 133, 1)
   block(c, '#797985', 443, 178, 133, 1)
 }
+
+export function paintCore(c: Context, crystalTaken: boolean, charged: boolean, activated: boolean) {
+  const bg = c.createLinearGradient(0, 0, 0, 174)
+  bg.addColorStop(0, '#0a1622')
+  bg.addColorStop(0.65, '#152c3b')
+  bg.addColorStop(1, '#1d3947')
+  c.fillStyle = bg
+  c.fillRect(0, 0, mapWidth, mapHeight)
+
+  for (let x = 18; x < mapWidth; x += 96) {
+    block(c, '#122533', x, 16, 74, 156)
+    block(c, '#294858', x + 74, 16, 8, 156)
+    block(c, '#3d6373', x + 76, 16, 2, 156)
+    block(c, '#1c3747', x + 8, 42, 58, 3)
+  }
+
+  // Overhead cooling conduit fed by the ruins water system
+  block(c, '#345767', 0, 26, mapWidth, 7)
+  block(c, '#58899c', 0, 27, mapWidth, 2)
+  for (let x = 36; x < mapWidth; x += 72) {
+    block(c, '#496e7d', x, 24, 6, 11)
+  }
+
+  // Floor
+  block(c, '#0e1923', 0, floor, mapWidth, mapHeight - floor)
+  block(c, '#587885', 0, floor, mapWidth, 3)
+  for (let x = 8; x < mapWidth; x += 22) {
+    block(c, '#263f4c', x, 181, 12, 2)
+  }
+
+  // Left entrance back to ruins (x ~ 56)
+  block(c, '#4a626c', 26, 86, 58, 86)
+  block(c, '#0c1721', 33, 93, 44, 79)
+  block(c, '#5fa5a8', 38, 162, 34, 3)
+
+  // Catalytic crystal vein (x ~ 168)
+  polygon(c, '#1e3744', [[138, 172], [148, 134], [174, 126], [198, 146], [204, 172]])
+  const crystalColor = crystalTaken ? '#365864' : '#7ae8db'
+  const crystalShade = crystalTaken ? '#28434e' : '#3ea8a6'
+  polygon(c, crystalShade, [[154, 156], [160, 131], [168, 156]])
+  polygon(c, crystalColor, [[165, 158], [172, 124], [180, 158]])
+  polygon(c, crystalShade, [[177, 160], [185, 137], [192, 160]])
+  if (!crystalTaken) {
+    const glow = c.createRadialGradient(172, 140, 2, 172, 140, 34)
+    glow.addColorStop(0, '#7ae8db55')
+    glow.addColorStop(1, '#7ae8db00')
+    c.fillStyle = glow
+    c.fillRect(136, 104, 72, 72)
+  }
+
+  // Pulse relay console (x ~ 296)
+  block(c, '#233b48', 262, 132, 68, 40)
+  block(c, '#4e6f7d', 266, 126, 60, 6)
+  block(c, '#10202b', 272, 138, 48, 18)
+  block(c, charged ? '#7ef0c2' : '#74b8c7', 276, 142, 40, 4)
+  block(c, charged ? '#f2cf88' : '#3a6270', 276, 149, 26, 3)
+  block(c, '#4e6f7d', 292, 108, 8, 18)
+  block(c, charged ? '#89f0c8' : '#cf9268', 294, 104, 4, 4)
+
+  // Aether core pillar (x ~ 428)
+  block(c, '#314c5a', 394, 154, 68, 18)
+  block(c, '#4f7282', 402, 144, 52, 10)
+  block(c, '#314c5a', 402, 40, 52, 14)
+  block(c, '#142734', 410, 54, 36, 90)
+  if (activated) {
+    const aura = c.createRadialGradient(428, 98, 4, 428, 98, 88)
+    aura.addColorStop(0, '#8ff7eeaa')
+    aura.addColorStop(0.5, '#46c7d944')
+    aura.addColorStop(1, '#46c7d900')
+    c.fillStyle = aura
+    c.fillRect(338, 10, 180, 166)
+    block(c, '#8bf7eb', 418, 56, 20, 86)
+    block(c, '#e8fffb', 424, 56, 8, 86)
+  } else if (charged) {
+    block(c, '#499cb0', 418, 86, 20, 56)
+    block(c, '#8be0e8', 424, 92, 8, 50)
+  } else {
+    block(c, '#254250', 418, 114, 20, 28)
+  }
+  for (const y of [68, 98, 128]) {
+    block(c, '#638594', 406, y, 44, 3)
+  }
+
+  // Archive terminal (x ~ 520)
+  block(c, '#2d4452', 502, 134, 36, 38)
+  block(c, '#587482', 506, 128, 28, 6)
+  block(c, '#122430', 508, 139, 24, 14)
+  block(c, '#e9c88a', 512, 143, 14, 2)
+  block(c, '#95cbd1', 512, 147, 10, 2)
+}

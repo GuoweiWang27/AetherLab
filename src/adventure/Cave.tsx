@@ -1,8 +1,9 @@
 import { Check, Pickaxe } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AdventureHeader, DiscoveryBook } from './AdventureHeader'
+import { AdventureHeader, DiscoveryBook, RegionMapDialog } from './AdventureHeader'
 import { caveAction, caveObjectives, cavePlaces, nearbyCavePlace } from './caveProgress'
 import type { CaveSave, CaveStage } from './caveProgress'
+import type { ExplorationSummary, RegionId } from './journal'
 import { paintCave } from './landscape'
 import { SmelterDialog } from './SmelterDialog'
 import { TerrainMap } from './TerrainMap'
@@ -16,20 +17,22 @@ const discoveries: Record<CaveStage, string> = {
   done: '铜件装进拉杆后，挡住矿车轨道的闸门打开了。',
 }
 
-export function Cave({ save, onSave, onLab, onRuins, foundCircuit }: {
+export function Cave({ save, onSave, onLab, onRuins, summary, onTravel }: {
   save: CaveSave
   onSave: (save: CaveSave) => void
   onLab: () => void
   onRuins: () => void
-  foundCircuit: boolean
+  summary: ExplorationSummary
+  onTravel: (region: RegionId) => void
 }) {
   const [notice, setNotice] = useState('')
   const [smelting, setSmelting] = useState(false)
   const [book, setBook] = useState(false)
+  const [mapOpen, setMapOpen] = useState(false)
   const [ending, setEnding] = useState(false)
   const endingDialog = useRef<HTMLDialogElement>(null)
   const { stage } = save
-  const walking = useWalker(save.x, smelting || book || ending, interact, (x) => onSave({ ...save, x }))
+  const walking = useWalker(save.x, smelting || book || mapOpen || ending, interact, (x) => onSave({ ...save, x }))
   const place = nearbyCavePlace(walking.player.x)
   const action = caveAction(stage, place)
   const objective = caveObjectives[stage]
@@ -46,7 +49,7 @@ export function Cave({ save, onSave, onLab, onRuins, foundCircuit }: {
   }
 
   function interact() {
-    if (!action || smelting || book || ending) return
+    if (!action || smelting || book || mapOpen || ending) return
     walking.halt()
     if (action.next) advance(action.next)
     else if (place === 'exit') onSave({ ...save, active: false, x: walking.location() })
@@ -64,7 +67,12 @@ export function Cave({ save, onSave, onLab, onRuins, foundCircuit }: {
 
   return (
     <main className="valley cave" aria-labelledby="cave-title">
-      <AdventureHeader onBook={() => { walking.halt(); setBook(true) }} onLab={() => { onSave({ ...save, x: walking.location() }); onLab() }} />
+      <AdventureHeader
+        summary={summary}
+        onBook={() => { walking.halt(); setBook(true) }}
+        onMap={() => { walking.halt(); setMapOpen(true) }}
+        onLab={() => { onSave({ ...save, x: walking.location() }); onLab() }}
+      />
       <div className="valley-content">
         <div className="valley-heading">
           <div><span className="valley-kicker">第一章</span><h1 id="cave-title">铜矿洞穴</h1></div>
@@ -88,7 +96,8 @@ export function Cave({ save, onSave, onLab, onRuins, foundCircuit }: {
         </div>
       </div>
       {smelting && <SmelterDialog close={() => setSmelting(false)} collect={() => { setSmelting(false); advance('repair') }} />}
-      {book && <DiscoveryBook foundSalt foundCopper={discovered} foundCircuit={foundCircuit} close={() => setBook(false)} />}
+      {book && <DiscoveryBook summary={summary} close={() => setBook(false)} />}
+      {mapOpen && <RegionMapDialog current="cave" summary={summary} onTravel={(next) => { setMapOpen(false); onTravel(next) }} close={() => setMapOpen(false)} />}
       {ending && (
         <dialog ref={endingDialog} className="valley-dialog" aria-labelledby="tracks-title" onClose={() => setEnding(false)}>
           <header><div><span className="valley-kicker">矿车轨道</span><h2 id="tracks-title">铜矿洞穴已完成</h2></div><Check /></header>

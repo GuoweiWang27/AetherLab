@@ -13,6 +13,7 @@ export const parts = {
   feeder: { name: '送料器', terminals: ['左端', '右端'] },
   collector: { name: '回收器', terminals: ['左端', '右端'] },
   waterPump: { name: '水泵电机', terminals: ['左端', '右端'] },
+  charger: { name: '核心充能器', terminals: ['左端', '右端'] },
 } as const
 export type Part = keyof typeof parts
 export const partIds = Object.keys(parts) as Part[]
@@ -89,18 +90,19 @@ export function measure(wiring: Wiring, enabled = wiring.trip === null, loadOn =
   const wires = [...wiring.wires]
   if (wiring.layout.copper) wires.push(['copper:0', 'copper:1'])
   if (wiring.layout.switch && wiring.closed) wires.push(['switch:0', 'switch:1'])
-  const [lamp, heater, feeder, collector, pump, source] = solveCircuit(terminalIds, wires, [
+  const [lamp, heater, feeder, collector, pump, charger, source] = solveCircuit(terminalIds, wires, [
     { a: 'lamp:0', b: 'lamp:1', ohms: 11 },
     { a: 'heater:0', b: loadOn ? 'heater:1' : 'heater:0', ohms: 15 },
     { a: 'feeder:0', b: loadOn ? 'feeder:1' : 'feeder:0', ohms: 24 },
     { a: 'collector:0', b: 'collector:1', ohms: 24 },
     { a: 'waterPump:0', b: loadOn ? 'waterPump:1' : 'waterPump:0', ohms: 24 },
+    { a: 'charger:0', b: loadOn ? 'charger:1' : 'charger:0', ohms: 12 },
     ...(enabled && wiring.layout.battery ? [{ a: 'battery:0', b: 'battery:1', ohms: 1, emf: 6 }] : []),
   ])
   return {
     voltage: source?.volts ?? 0, current: Math.abs(source?.amps ?? 0), power: lamp?.watts ?? 0,
     heaterPower: heater?.watts ?? 0, feederPower: feeder?.watts ?? 0, collectorPower: collector?.watts ?? 0,
-    pumpPower: pump?.watts ?? 0,
+    pumpPower: pump?.watts ?? 0, chargerPower: charger?.watts ?? 0,
   }
 }
 

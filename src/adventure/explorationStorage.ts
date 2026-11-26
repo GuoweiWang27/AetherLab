@@ -2,6 +2,7 @@ export const explorationKeys = {
   valley: 'aetherlab.valley.v1',
   cave: 'aetherlab.cave.v1',
   ruins: 'aetherlab.ruins.v1',
+  core: 'aetherlab.core.v1',
 } as const
 
 export function resetExplorationOnReload() {

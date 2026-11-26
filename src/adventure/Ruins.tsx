@@ -1,8 +1,9 @@
 import { DoorOpen, Lightbulb } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { SimulationClock } from '../engine/clock'
-import { AdventureHeader, DiscoveryBook } from './AdventureHeader'
+import { AdventureHeader, DiscoveryBook, RegionMapDialog } from './AdventureHeader'
 import { CircuitBoard } from './CircuitBoard'
+import type { ExplorationSummary, RegionId } from './journal'
 import { measure, newRuins } from './ruinsState'
 import type { RuinsSave } from './ruinsState'
 import { TerrainMap } from './TerrainMap'
@@ -14,17 +15,22 @@ import { WaterBench } from './WaterBench'
 const exit = { x: 63, y: 91 }
 const bench = { x: 245, y: 95 }
 const gate = { x: 502, y: 88 }
+const coreExit = { x: 554, y: 88 }
 const transport = { x: 372, y: 93 }
 const supply = { x: 151, y: 91 }
 
-export function Ruins({ save, update, onBack, onLab }: {
+export function Ruins({ save, update, onBack, onCore, onLab, summary, onTravel }: {
   save: RuinsSave
   update: (save: RuinsSave) => void
   onBack: () => void
+  onCore: () => void
   onLab: () => void
+  summary: ExplorationSummary
+  onTravel: (region: RegionId) => void
 }) {
   const [board, setBoard] = useState<'light' | 'heat' | 'transport' | 'water' | null>(null)
   const [book, setBook] = useState(false)
+  const [mapOpen, setMapOpen] = useState(false)
   const [notice, setNotice] = useState('')
   const [stable, setStable] = useState(false)
   const workbench = useRef<HTMLDivElement>(null)
@@ -33,14 +39,15 @@ export function Ruins({ save, update, onBack, onLab }: {
   const wiring = save.heating ?? newRuins.wiring
   const availableHeat = useMemo(() => measure(wiring).heaterPower, [wiring])
   const power = useMemo(() => measure(save.wiring).power, [save.wiring])
-  const walker = useWalker(save.x, board !== null || book, interact, (x) => update({ ...save, x }))
+  const walker = useWalker(save.x, board !== null || book || mapOpen, interact, (x) => update({ ...save, x }))
   const nearby = (x: number) => Math.abs(walker.player.x - x) < 30
+  const nearCore = Boolean(save.supplied) && walker.player.x >= 534
   const nearTransport = save.regulated && nearby(transport.x)
   const nearSupply = save.sorted && nearby(supply.x)
   const location = nearby(exit.x) ? '矿车入口' : nearby(bench.x) ? '接线台'
-    : nearby(gate.x) ? '检修门' : nearTransport ? '输送台' : nearSupply ? '供水台' : '遗迹走廊'
+    : nearCore ? '深层通道' : nearby(gate.x) ? '检修门' : nearTransport ? '输送台' : nearSupply ? '供水台' : '遗迹走廊'
   const action = nearby(exit.x) ? '返回洞穴' : nearby(bench.x) ? '打开接线台'
-    : nearby(gate.x) ? save.opened ? '打开温控台' : '检查检修门' : nearTransport ? '打开输送台'
+    : nearCore ? '进入深层能源室' : nearby(gate.x) ? save.opened ? '打开温控台' : '检查检修门' : nearTransport ? '打开输送台'
       : nearSupply ? '打开供水台' : undefined
 
   useEffect(() => {
@@ -84,9 +91,10 @@ export function Ruins({ save, update, onBack, onLab }: {
   }, [availableHeat, board, wiring])
 
   function interact() {
-    if (!action || board || book) return
+    if (!action || board || book || mapOpen) return
     walker.halt()
     if (nearby(exit.x)) { onBack(); return }
+    if (nearCore) { update({ ...save, x: walker.location() }); onCore(); return }
     if (nearby(bench.x)) { setBoard('light'); return }
     if (nearTransport) { setBoard('transport'); return }
     if (nearSupply) { setBoard('water'); return }
@@ -151,23 +159,34 @@ export function Ruins({ save, update, onBack, onLab }: {
       c.fillStyle = light
       c.fillRect(425, 0, 151, 151)
     }
+    if (save.supplied) {
+      block('#4a7f8a', 540, 100, 32, 72)
+      block('#102834', 544, 106, 26, 66)
+      block('#78e7da', 548, 112, 18, 4)
+    }
     block(power > 0 ? '#ffdc8b' : '#4e6268', 491, 63, 21, 5)
   }, [save.opened, save.regulated, save.sorted, save.supplied, power])
 
   return <main className="valley ruins" aria-labelledby="ruins-title">
-    <AdventureHeader onBook={() => { walker.halt(); setBook(true) }} onLab={() => { update({ ...save, x: walker.location() }); onLab() }} />
+    <AdventureHeader
+      summary={summary}
+      onBook={() => { walker.halt(); setBook(true) }}
+      onMap={() => { walker.halt(); setMapOpen(true) }}
+      onLab={() => { update({ ...save, x: walker.location() }); onLab() }}
+    />
     <div className="valley-content">
       <div className="valley-heading">
-        <div><h1 id="ruins-title">遗迹检修间</h1></div>
+        <div><span className="valley-kicker">第二章</span><h1 id="ruins-title">遗迹检修间</h1></div>
         <div className="valley-location" data-testid="ruins-location"><DoorOpen />{location}</div>
       </div>
       <div className="valley-scene">
         <TerrainMap {...walker.player} paint={paint} label="遗迹检修间地图"
-          target={save.supplied ? null : save.sorted ? supply : save.regulated ? transport : save.opened || stable ? gate : bench} />
+          target={save.supplied ? coreExit : save.sorted ? supply : save.regulated ? transport : save.opened || stable ? gate : bench} />
         <WalkingControls walker={walker} label={board ? undefined : action} onInteract={interact} />
       </div>
       <section className="valley-objective ruins-objective" aria-live="polite">
         <h2>{save.supplied ? '自动供水已完成' : save.sorted ? '定量回收已完成' : save.regulated ? '恒温任务已完成' : save.opened ? '检修门已打开' : stable ? '前往检修门' : '恢复检修照明'}</h2>
+        {save.supplied && <p>深层冷却水路已接通。向右走到走廊尽头的深层通道，进入深层能源室。</p>}
         {save.sorted && !save.supplied && <p>前往供水台，用液位反馈控制水泵。</p>}
         {save.regulated && !save.sorted && <p>前往输送台，配置送料器、回收器和计数控制。</p>}
         {save.opened && !save.regulated && <p>到检修门旁打开温控台，使样品经历自动启停并保持在目标温度范围。</p>}
@@ -196,7 +215,7 @@ export function Ruins({ save, update, onBack, onLab }: {
         }} stable={board === 'light' && stable} mode={board} loadOn={sample.demand} />}
       </div>}
     </div>
-    {book && <DiscoveryBook foundSalt foundCopper foundCircuit={save.opened} foundTransport={save.sorted}
-      foundWater={save.supplied} close={() => setBook(false)} />}
+    {book && <DiscoveryBook summary={summary} close={() => setBook(false)} />}
+    {mapOpen && <RegionMapDialog current="ruins" summary={summary} onTravel={(next) => { setMapOpen(false); onTravel(next) }} close={() => setMapOpen(false)} />}
   </main>
 }

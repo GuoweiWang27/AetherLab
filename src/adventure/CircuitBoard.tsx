@@ -1,18 +1,19 @@
-import { Battery, Box, Cable, Droplet, Flame, Lightbulb, PackageCheck, PackageOpen, ToggleLeft, Trash2 } from 'lucide-react'
+import { Battery, Box, Cable, Droplet, Flame, Lightbulb, PackageCheck, PackageOpen, ToggleLeft, Trash2, Zap } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { measure, partIds, parts, protect, terminal, terminalName } from './ruinsState'
 import type { Part, Position, Wiring } from './ruinsState'
 
-const icons = { battery: Battery, lamp: Lightbulb, switch: ToggleLeft, copper: Box, glass: Box, heater: Flame, feeder: PackageOpen, collector: PackageCheck, waterPump: Droplet }
+const icons = { battery: Battery, lamp: Lightbulb, switch: ToggleLeft, copper: Box, glass: Box, heater: Flame, feeder: PackageOpen, collector: PackageCheck, waterPump: Droplet, charger: Zap }
 const wireColors = ['#78dacf', '#dfad7d', '#98b6ed', '#e1a1c7']
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
-const availableParts: Record<'light' | 'heat' | 'transport' | 'water', readonly Part[]> = {
+const availableParts: Record<'light' | 'heat' | 'transport' | 'water' | 'pulse', readonly Part[]> = {
   light: ['battery', 'switch', 'lamp', 'copper', 'glass'],
   heat: ['battery', 'switch', 'heater', 'copper', 'glass'],
   transport: ['battery', 'switch', 'feeder', 'collector', 'copper', 'glass'],
   water: ['battery', 'switch', 'waterPump', 'copper', 'glass'],
+  pulse: ['battery', 'switch', 'charger', 'copper', 'glass'],
 }
 
 export function CircuitBoard({ wiring, change, stable = false, mode = 'light', loadOn = true }: {
@@ -28,7 +29,7 @@ export function CircuitBoard({ wiring, change, stable = false, mode = 'light', l
   const [example, setExample] = useState(false)
   const [message, setMessage] = useState('')
   const readings = useMemo(() => measure(wiring, undefined, loadOn), [wiring, loadOn])
-  const load = mode === 'heat' ? '电阻加热器' : mode === 'water' ? '水泵电机' : '检修灯'
+  const load = mode === 'heat' ? '电阻加热器' : mode === 'water' ? '水泵电机' : mode === 'pulse' ? '核心充能器' : '检修灯'
   const transport = mode === 'transport'
   const layout = useMemo(() => preview ? { ...wiring.layout, [preview.id]: preview.point } : wiring.layout, [preview, wiring.layout])
 
@@ -141,7 +142,7 @@ export function CircuitBoard({ wiring, change, stable = false, mode = 'light', l
           return <div key={id} className="ruins-part" style={{ left: `${point.x}%`, top: `${point.y}%` }}
             data-lit={(id === 'lamp' && readings.power > 0.01) || (id === 'heater' && readings.heaterPower > 0.01) ||
               (id === 'feeder' && readings.feederPower >= 1) || (id === 'collector' && readings.collectorPower >= 1) ||
-              (id === 'waterPump' && readings.pumpPower >= 1)}>
+              (id === 'waterPump' && readings.pumpPower >= 1) || (id === 'charger' && readings.chargerPower >= 1)}>
             <button type="button" className="ruins-drag" aria-label={`移动${parts[id].name}`} {...dragHandlers(id)}
               onClick={(event) => { if (!event.detail) setPlacement(id) }}>
               <Icon /><span>{parts[id].name}</span>
@@ -173,7 +174,7 @@ export function CircuitBoard({ wiring, change, stable = false, mode = 'light', l
         {transport ? <>
           <div><dt>送料器功率</dt><dd>{readings.feederPower.toFixed(2)} W</dd></div>
           <div><dt>回收器功率</dt><dd>{readings.collectorPower.toFixed(2)} W</dd></div>
-        </> : <div><dt>{load}功率</dt><dd>{(mode === 'heat' ? readings.heaterPower : mode === 'water' ? readings.pumpPower : readings.power).toFixed(2)} W</dd></div>}
+        </> : <div><dt>{load}功率</dt><dd>{(mode === 'heat' ? readings.heaterPower : mode === 'water' ? readings.pumpPower : mode === 'pulse' ? readings.chargerPower : readings.power).toFixed(2)} W</dd></div>}
       </dl>
       {wiring.wires.length > 0 && <ul className="ruins-wires" aria-label="已接导线">
         {wiring.wires.map(([a, b], index) => <li key={`${a}-${b}`}>

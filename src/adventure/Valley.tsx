@@ -1,12 +1,13 @@
 import { Check, Mountain } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { fieldAction, nearbyPlace, objectives, places, readValley, saveValley } from './progress'
-import type { Place, Stage } from './progress'
+import { fieldAction, nearbyPlace, objectives, places } from './progress'
+import type { Place, Stage, ValleySave } from './progress'
 import { SeparatorDialog } from './SeparatorDialog'
 import { TerrainMap } from './TerrainMap'
 import { paintTerrain } from './landscape'
 import { useWalker, WalkingControls } from './Walking'
-import { AdventureHeader, DiscoveryBook } from './AdventureHeader'
+import { AdventureHeader, DiscoveryBook, RegionMapDialog } from './AdventureHeader'
+import type { ExplorationSummary, RegionId } from './journal'
 
 const targetByStage: Record<Stage, Place | null> = { survey: 'station', collect: 'pool', process: 'station', deliver: 'station', cave: 'cave', complete: null }
 const markers = { station: { x: places.station.x, y: 87 }, pool: { x: places.pool.x, y: 143 }, cave: { x: places.cave.x, y: 86 } }
@@ -19,16 +20,23 @@ const results: Record<Stage, string> = {
   complete: '你打开了洞穴入口，并保留了一份盐作为下一段探索的材料。',
 }
 
-export function Valley({ onLab, onCave, foundCopper }: { onLab: () => void; onCave: () => void; foundCopper: boolean }) {
-  const [initial] = useState(readValley)
-  const [stage, setStage] = useState(initial.stage)
+export function Valley({ save, onSave, onLab, onCave, summary, onTravel }: {
+  save: ValleySave
+  onSave: (save: ValleySave) => void
+  onLab: () => void
+  onCave: () => void
+  summary: ExplorationSummary
+  onTravel: (region: RegionId) => void
+}) {
+  const { stage } = save
   const [notice, setNotice] = useState('')
   const [separating, setSeparating] = useState(false)
   const [book, setBook] = useState(false)
+  const [mapOpen, setMapOpen] = useState(false)
   const [ending, setEnding] = useState(false)
   const completion = useRef<HTMLDialogElement>(null)
-  const modal = separating || book || ending
-  const walker = useWalker(initial.x, modal, interact, (x) => saveValley({ stage, x }))
+  const modal = separating || book || mapOpen || ending
+  const walker = useWalker(save.x, modal, interact, (x) => onSave({ stage, x }))
   const nearby = nearbyPlace(walker.player.x)
   const action = fieldAction(stage, nearby)
   const objective = objectives[stage]
@@ -39,8 +47,7 @@ export function Valley({ onLab, onCave, foundCopper }: { onLab: () => void; onCa
   const marker = targetByStage[stage]
 
   function advance(next: Stage) {
-    saveValley({ stage: next, x: walker.location() })
-    setStage(next)
+    onSave({ stage: next, x: walker.location() })
     setNotice(results[next])
   }
 
@@ -66,7 +73,7 @@ export function Valley({ onLab, onCave, foundCopper }: { onLab: () => void; onCa
   }, [ending])
 
   function enterCave() {
-    saveValley({ stage, x: walker.location() })
+    onSave({ stage, x: walker.location() })
     onCave()
   }
 
@@ -74,7 +81,12 @@ export function Valley({ onLab, onCave, foundCopper }: { onLab: () => void; onCa
 
   return (
     <main className="valley" aria-labelledby="valley-title">
-      <AdventureHeader onBook={() => { walker.halt(); setBook(true) }} onLab={() => { saveValley({ stage, x: walker.location() }); onLab() }} />
+      <AdventureHeader
+        summary={summary}
+        onBook={() => { walker.halt(); setBook(true) }}
+        onMap={() => { walker.halt(); setMapOpen(true) }}
+        onLab={() => { onSave({ stage, x: walker.location() }); onLab() }}
+      />
       <div className="valley-content">
         <div className="valley-heading">
           <div><span className="valley-kicker">序章</span><h1 id="valley-title">河谷实验站</h1></div>
@@ -99,7 +111,8 @@ export function Valley({ onLab, onCave, foundCopper }: { onLab: () => void; onCa
       </div>
 
       {separating && <SeparatorDialog close={() => setSeparating(false)} collect={() => { setSeparating(false); advance('deliver') }} />}
-      {book && <DiscoveryBook foundSalt={discovered} foundCopper={foundCopper} close={() => setBook(false)} />}
+      {book && <DiscoveryBook summary={summary} close={() => setBook(false)} />}
+      {mapOpen && <RegionMapDialog current="valley" summary={summary} onTravel={(next) => { setMapOpen(false); onTravel(next) }} close={() => setMapOpen(false)} />}
       {ending && (
         <dialog ref={completion} className="valley-dialog" aria-labelledby="completion-title" onClose={() => setEnding(false)}>
           <header><div><span className="valley-kicker">洞穴入口</span><h2 id="completion-title">河谷序章已完成</h2></div><Check /></header>
