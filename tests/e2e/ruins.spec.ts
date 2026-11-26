@@ -105,8 +105,8 @@ test('restores lighting, regulates temperature, completes transport offline and 
   await button(page, '记录回收结果').click()
   await expect(page.getByRole('heading', { name: '定量回收已完成' })).toBeVisible()
   await page.reload()
-  await expect(page.getByText('查看失去供水的实验站')).toBeVisible()
-  expect(await page.evaluate(() => localStorage.getItem('aetherlab.ruins.v1'))).toBeNull()
+  await expect(page.getByRole('heading', { name: '定量回收已完成' })).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('aetherlab.ruins.v1'))).not.toBeNull()
 })
 
 test('runs the automatic water supply offline and stops at 18 liters', async ({ context, page }) => {

@@ -8,6 +8,8 @@ import { paintTerrain } from './landscape'
 import { useWalker, WalkingControls } from './Walking'
 import { AdventureHeader, DiscoveryBook, RegionMapDialog } from './AdventureHeader'
 import type { ExplorationSummary, RegionId } from './journal'
+import { TechTreeDialog } from './TechTreeDialog'
+import type { TechId, TechSave } from './techTree'
 
 const targetByStage: Record<Stage, Place | null> = { survey: 'station', collect: 'pool', process: 'station', deliver: 'station', cave: 'cave', complete: null }
 const markers = { station: { x: places.station.x, y: 87 }, pool: { x: places.pool.x, y: 143 }, cave: { x: places.cave.x, y: 86 } }
@@ -20,22 +22,26 @@ const results: Record<Stage, string> = {
   complete: '你打开了洞穴入口，并保留了一份盐作为下一段探索的材料。',
 }
 
-export function Valley({ save, onSave, onLab, onCave, summary, onTravel }: {
+export function Valley({ save, onSave, onLab, onCave, summary, tech, onUnlockTech, onTravel, onReset }: {
   save: ValleySave
   onSave: (save: ValleySave) => void
   onLab: () => void
   onCave: () => void
   summary: ExplorationSummary
+  tech: TechSave
+  onUnlockTech: (id: TechId) => void
   onTravel: (region: RegionId) => void
+  onReset: () => void
 }) {
   const { stage } = save
   const [notice, setNotice] = useState('')
   const [separating, setSeparating] = useState(false)
   const [book, setBook] = useState(false)
   const [mapOpen, setMapOpen] = useState(false)
+  const [techOpen, setTechOpen] = useState(false)
   const [ending, setEnding] = useState(false)
   const completion = useRef<HTMLDialogElement>(null)
-  const modal = separating || book || mapOpen || ending
+  const modal = separating || book || mapOpen || techOpen || ending
   const walker = useWalker(save.x, modal, interact, (x) => onSave({ stage, x }))
   const nearby = nearbyPlace(walker.player.x)
   const action = fieldAction(stage, nearby)
@@ -85,6 +91,7 @@ export function Valley({ save, onSave, onLab, onCave, summary, onTravel }: {
         summary={summary}
         onBook={() => { walker.halt(); setBook(true) }}
         onMap={() => { walker.halt(); setMapOpen(true) }}
+        onTech={() => { walker.halt(); setTechOpen(true) }}
         onLab={() => { onSave({ stage, x: walker.location() }); onLab() }}
       />
       <div className="valley-content">
@@ -112,7 +119,8 @@ export function Valley({ save, onSave, onLab, onCave, summary, onTravel }: {
 
       {separating && <SeparatorDialog close={() => setSeparating(false)} collect={() => { setSeparating(false); advance('deliver') }} />}
       {book && <DiscoveryBook summary={summary} close={() => setBook(false)} />}
-      {mapOpen && <RegionMapDialog current="valley" summary={summary} onTravel={(next) => { setMapOpen(false); onTravel(next) }} close={() => setMapOpen(false)} />}
+      {mapOpen && <RegionMapDialog current="valley" summary={summary} onTravel={(next) => { setMapOpen(false); onTravel(next) }} onReset={() => { setMapOpen(false); onReset() }} close={() => setMapOpen(false)} />}
+      {techOpen && <TechTreeDialog summary={summary} tech={tech} onUnlock={onUnlockTech} onLab={onLab} close={() => setTechOpen(false)} />}
       {ending && (
         <dialog ref={completion} className="valley-dialog" aria-labelledby="completion-title" onClose={() => setEnding(false)}>
           <header><div><span className="valley-kicker">洞穴入口</span><h2 id="completion-title">河谷序章已完成</h2></div><Check /></header>

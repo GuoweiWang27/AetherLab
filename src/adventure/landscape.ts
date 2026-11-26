@@ -294,3 +294,133 @@ export function paintCore(c: Context, crystalTaken: boolean, charged: boolean, a
   block(c, '#e9c88a', 512, 143, 14, 2)
   block(c, '#95cbd1', 512, 147, 10, 2)
 }
+
+export function paintObservatory(c: Context, linearDone: boolean, waveDone: boolean) {
+  const sky = c.createLinearGradient(0, 0, 0, 172)
+  sky.addColorStop(0, '#0a1628')
+  sky.addColorStop(0.65, '#19324a')
+  sky.addColorStop(1, '#2d5064')
+  c.fillStyle = sky
+  c.fillRect(0, 0, mapWidth, mapHeight)
+
+  // Starfield
+  for (let i = 0; i < 42; i++) {
+    const h = Math.imul(i + 17, 0x9e3779b1) >>> 0
+    block(c, i % 3 === 0 ? '#a8f0ea' : '#dcecf5', (h >>> 16) % mapWidth, 10 + ((h & 0xffff) % 85), 2, 2)
+  }
+  ridge(c, '#1d3647', 132, 24, 19)
+  ridge(c, '#152a38', 148, 16, 77)
+
+  // Observatory platform floor
+  block(c, '#12202c', 0, floor, mapWidth, mapHeight - floor)
+  block(c, '#5d8494', 0, floor, mapWidth, 3)
+  for (let x = 12; x < mapWidth; x += 28) block(c, '#294352', x, 182, 14, 2)
+
+  // Left return arch (x ~ 56)
+  block(c, '#476574', 28, 92, 54, 80)
+  block(c, '#0d1a24', 34, 98, 42, 74)
+
+  // Linear calibration stand (x ~ 210)
+  block(c, '#253f4e', 176, 134, 68, 38)
+  block(c, '#527c8d', 180, 128, 60, 6)
+  block(c, '#0f202c', 186, 139, 48, 18)
+  block(c, linearDone ? '#7ef0c2' : '#74b8d0', 190, 145, 38, 3)
+  block(c, '#618a9b', 208, 104, 4, 24)
+  block(c, linearDone ? '#8cf5cb' : '#e6b873', 206, 100, 8, 5)
+
+  // Harmonic wave dish (x ~ 370)
+  block(c, '#253f4e', 338, 136, 64, 36)
+  polygon(c, '#4f7a8b', [[350, 136], [370, 96], [390, 136]])
+  polygon(c, waveDone ? '#7cf0d4' : '#78b8cc', [[357, 114], [370, 98], [383, 114]])
+  block(c, '#11222e', 348, 144, 44, 14)
+  block(c, waveDone ? '#7ef0c2' : '#eac588', 354, 149, 32, 3)
+
+  // Right gate to Logic Relay (x ~ 518)
+  const open = linearDone && waveDone
+  block(c, '#4f7382', 490, 86, 56, 86)
+  block(c, open ? '#102834' : '#2d424e', 496, 92, 44, 80)
+  block(c, open ? '#7cf0d4' : '#c98866', 506, 98, 24, 4)
+}
+
+export function paintLogicRelay(c: Context, gatesDone: boolean, binaryDone: boolean) {
+  const bg = c.createLinearGradient(0, 0, 0, 172)
+  bg.addColorStop(0, '#0d1824')
+  bg.addColorStop(1, '#1c3140')
+  c.fillStyle = bg
+  c.fillRect(0, 0, mapWidth, mapHeight)
+
+  for (let x = 20; x < mapWidth; x += 88) {
+    block(c, '#162836', x, 24, 68, 148)
+    block(c, '#2d4a5c', x + 68, 24, 6, 148)
+    for (let y = 44; y < 110; y += 16) {
+      block(c, '#243f50', x + 10, y, 48, 8)
+      block(c, (x + y) % 3 === 0 ? '#6ee7d8' : '#4a7080', x + 14, y + 2, 6, 4)
+    }
+  }
+
+  block(c, '#0e1922', 0, floor, mapWidth, mapHeight - floor)
+  block(c, '#58808f', 0, floor, mapWidth, 3)
+
+  // Left return door (x ~ 56)
+  block(c, '#496370', 28, 92, 54, 80)
+  block(c, '#0c161f', 34, 98, 42, 74)
+
+  // Logic gate rack (x ~ 215)
+  block(c, '#223846', 180, 114, 70, 58)
+  block(c, '#10202b', 188, 122, 54, 24)
+  block(c, gatesDone ? '#7ef0c2' : '#78bed4', 194, 128, 18, 4)
+  block(c, gatesDone ? '#7ef0c2' : '#eab974', 218, 128, 18, 4)
+  block(c, gatesDone ? '#7ef0c2' : '#4b6e7d', 206, 138, 18, 4)
+
+  // Binary encoder console (x ~ 372)
+  block(c, '#223846', 336, 118, 72, 54)
+  for (let i = 0; i < 4; i++) {
+    block(c, binaryDone ? '#7cf0d4' : '#486b7a', 346 + i * 14, 128, 9, 14)
+  }
+  block(c, '#10202b', 346, 148, 52, 12)
+
+  // Right gate to Scheduler Hub (x ~ 518)
+  const open = gatesDone && binaryDone
+  block(c, '#4e7484', 490, 86, 56, 86)
+  block(c, open ? '#102834' : '#2d424e', 496, 92, 44, 80)
+  block(c, open ? '#7cf0d4' : '#c98866', 506, 98, 24, 4)
+}
+
+export function paintSchedulerHub(c: Context, graphDone: boolean, recurrenceDone: boolean) {
+  const bg = c.createLinearGradient(0, 0, 0, 172)
+  bg.addColorStop(0, '#091420')
+  bg.addColorStop(1, '#173242')
+  c.fillStyle = bg
+  c.fillRect(0, 0, mapWidth, mapHeight)
+
+  for (let x = 24; x < mapWidth; x += 104) {
+    block(c, '#122636', x, 18, 80, 154)
+    block(c, '#2d5366', x + 80, 18, 7, 154)
+  }
+
+  // Overhead data bus
+  block(c, '#2b5364', 0, 32, mapWidth, 6)
+  block(c, graphDone && recurrenceDone ? '#7ef5dc' : '#58a8ba', 0, 34, mapWidth, 2)
+
+  block(c, '#0c1721', 0, floor, mapWidth, mapHeight - floor)
+  block(c, '#5e8b9a', 0, floor, mapWidth, 3)
+
+  // Left return door (x ~ 56)
+  block(c, '#4a6875', 28, 92, 54, 80)
+  block(c, '#0b151e', 34, 98, 42, 74)
+
+  // Network graph table (x ~ 205)
+  block(c, '#1f3948', 168, 126, 74, 46)
+  block(c, '#10212d', 176, 132, 58, 22)
+  block(c, graphDone ? '#7ef0c2' : '#70bed4', 184, 141, 42, 3)
+
+  // Recurrence core console (x ~ 356)
+  block(c, '#1f3948', 320, 114, 72, 58)
+  block(c, '#10212d', 328, 122, 56, 26)
+  block(c, recurrenceDone ? '#82f5ce' : '#eac588', 334, 134, 44, 4)
+
+  // Math archive podium (x ~ 504)
+  block(c, '#2b4756', 486, 132, 36, 40)
+  block(c, '#11222e', 492, 138, 24, 14)
+  block(c, '#78e7da', 496, 143, 16, 3)
+}

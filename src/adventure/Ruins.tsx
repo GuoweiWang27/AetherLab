@@ -4,6 +4,8 @@ import { SimulationClock } from '../engine/clock'
 import { AdventureHeader, DiscoveryBook, RegionMapDialog } from './AdventureHeader'
 import { CircuitBoard } from './CircuitBoard'
 import type { ExplorationSummary, RegionId } from './journal'
+import { TechTreeDialog } from './TechTreeDialog'
+import type { TechId, TechSave } from './techTree'
 import { measure, newRuins } from './ruinsState'
 import type { RuinsSave } from './ruinsState'
 import { TerrainMap } from './TerrainMap'
@@ -19,18 +21,22 @@ const coreExit = { x: 554, y: 88 }
 const transport = { x: 372, y: 93 }
 const supply = { x: 151, y: 91 }
 
-export function Ruins({ save, update, onBack, onCore, onLab, summary, onTravel }: {
+export function Ruins({ save, update, onBack, onCore, onLab, summary, tech, onUnlockTech, onTravel, onReset }: {
   save: RuinsSave
   update: (save: RuinsSave) => void
   onBack: () => void
   onCore: () => void
   onLab: () => void
   summary: ExplorationSummary
+  tech: TechSave
+  onUnlockTech: (id: TechId) => void
   onTravel: (region: RegionId) => void
+  onReset: () => void
 }) {
   const [board, setBoard] = useState<'light' | 'heat' | 'transport' | 'water' | null>(null)
   const [book, setBook] = useState(false)
   const [mapOpen, setMapOpen] = useState(false)
+  const [techOpen, setTechOpen] = useState(false)
   const [notice, setNotice] = useState('')
   const [stable, setStable] = useState(false)
   const workbench = useRef<HTMLDivElement>(null)
@@ -39,7 +45,7 @@ export function Ruins({ save, update, onBack, onCore, onLab, summary, onTravel }
   const wiring = save.heating ?? newRuins.wiring
   const availableHeat = useMemo(() => measure(wiring).heaterPower, [wiring])
   const power = useMemo(() => measure(save.wiring).power, [save.wiring])
-  const walker = useWalker(save.x, board !== null || book || mapOpen, interact, (x) => update({ ...save, x }))
+  const walker = useWalker(save.x, board !== null || book || mapOpen || techOpen, interact, (x) => update({ ...save, x }))
   const nearby = (x: number) => Math.abs(walker.player.x - x) < 30
   const nearCore = Boolean(save.supplied) && walker.player.x >= 534
   const nearTransport = save.regulated && nearby(transport.x)
@@ -93,7 +99,7 @@ export function Ruins({ save, update, onBack, onCore, onLab, summary, onTravel }
   }, [availableHeat, board, wiring])
 
   function interact() {
-    if (!action || board || book || mapOpen) return
+    if (!action || board || book || mapOpen || techOpen) return
     walker.halt()
     if (nearby(exit.x)) { onBack(); return }
     if (nearCore) { update({ ...save, x: walker.location() }); onCore(); return }
@@ -174,6 +180,7 @@ export function Ruins({ save, update, onBack, onCore, onLab, summary, onTravel }
       summary={summary}
       onBook={() => { walker.halt(); setBook(true) }}
       onMap={() => { walker.halt(); setMapOpen(true) }}
+      onTech={() => { walker.halt(); setTechOpen(true) }}
       onLab={() => { update({ ...save, x: walker.location() }); onLab() }}
     />
     <div className="valley-content">
@@ -241,6 +248,7 @@ export function Ruins({ save, update, onBack, onCore, onLab, summary, onTravel }
       </div>}
     </div>
     {book && <DiscoveryBook summary={summary} close={() => setBook(false)} />}
-    {mapOpen && <RegionMapDialog current="ruins" summary={summary} onTravel={(next) => { setMapOpen(false); onTravel(next) }} close={() => setMapOpen(false)} />}
+    {mapOpen && <RegionMapDialog current="ruins" summary={summary} onTravel={(next) => { setMapOpen(false); onTravel(next) }} onReset={() => { setMapOpen(false); onReset() }} close={() => setMapOpen(false)} />}
+    {techOpen && <TechTreeDialog summary={summary} tech={tech} onUnlock={onUnlockTech} onLab={onLab} close={() => setTechOpen(false)} />}
   </main>
 }

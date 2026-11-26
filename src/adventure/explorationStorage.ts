@@ -3,11 +3,18 @@ export const explorationKeys = {
   cave: 'aetherlab.cave.v1',
   ruins: 'aetherlab.ruins.v1',
   core: 'aetherlab.core.v1',
+  math: 'aetherlab.math.v1',
+  tech: 'aetherlab.tech.v1',
+  region: 'aetherlab.region.v1',
 } as const
 
-export function resetExplorationOnReload() {
-  if ((performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type !== 'reload') return
+export function clearAllExplorationProgress() {
   try {
     for (const key of Object.values(explorationKeys)) localStorage.removeItem(key)
-  } catch { /* The new page already starts with fresh in-memory state. */ }
+  } catch { /* In-memory state will still reset. */ }
+}
+
+export function resetExplorationOnReload() {
+  // Long-form multi-branch exploration preserves progress across reloads.
+  // Players can explicitly reset progress from the World Map.
 }

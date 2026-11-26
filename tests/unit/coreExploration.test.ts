@@ -3,6 +3,7 @@ import { initialPulseState, pulseAmbient, pulseMaxTemp, stepPulse } from '../../
 import { measure } from '../../src/adventure/ruinsState'
 import { summarizeExploration } from '../../src/adventure/journal'
 import { newCore } from '../../src/adventure/coreState'
+import { newMathBranch } from '../../src/adventure/mathState'
 import { newRuins } from '../../src/adventure/ruinsState'
 
 describe('pulse charger model', () => {
@@ -59,8 +60,9 @@ describe('exploration journal summary', () => {
       { active: false, stage: 'ore', x: 64 },
       newRuins,
       newCore,
+      newMathBranch,
     )
-    expect(fresh.chapters.filter((c) => c.unlocked)).toHaveLength(1)
+    expect(fresh.chapters.filter((c) => c.unlocked)).toHaveLength(2)
     expect(fresh.discoveryCount).toBe(0)
     expect(fresh.achievementCount).toBe(0)
     expect(fresh.challengeCount).toBe(0)
@@ -70,6 +72,16 @@ describe('exploration journal summary', () => {
       { active: true, stage: 'done', x: 510 },
       { ...newRuins, active: true, opened: true, regulated: true, sorted: true, supplied: true },
       { ...newCore, active: true, crystal: true, charged: true, activated: true, logRead: true, cleanCharge: true },
+      {
+        ...newMathBranch,
+        linearSolved: true,
+        waveSolved: true,
+        gatesSolved: true,
+        binarySolved: true,
+        graphSolved: true,
+        recurrenceSolved: true,
+        mathNoteRead: true,
+      },
     )
     expect(completed.chapters.every((c) => c.unlocked && c.completed)).toBe(true)
     expect(completed.discoveryCount).toBe(completed.discoveryTotal)

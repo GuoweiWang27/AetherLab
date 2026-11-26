@@ -4,23 +4,29 @@ import { AdventureHeader, DiscoveryBook, RegionMapDialog } from './AdventureHead
 import { corePlaces, nearbyCorePlace } from './coreState'
 import type { CoreSave } from './coreState'
 import type { ExplorationSummary, RegionId } from './journal'
+import { TechTreeDialog } from './TechTreeDialog'
+import type { TechId, TechSave } from './techTree'
 import { paintCore } from './landscape'
 import { PulseBench } from './PulseBench'
 import { newRuins } from './ruinsState'
 import { TerrainMap } from './TerrainMap'
 import { useWalker, WalkingControls } from './Walking'
 
-export function Core({ save, update, onBack, onLab, summary, onTravel }: {
+export function Core({ save, update, onBack, onLab, summary, tech, onUnlockTech, onTravel, onReset }: {
   save: CoreSave
   update: (save: CoreSave) => void
   onBack: () => void
   onLab: () => void
   summary: ExplorationSummary
+  tech: TechSave
+  onUnlockTech: (id: TechId) => void
   onTravel: (region: RegionId) => void
+  onReset: () => void
 }) {
   const [benchOpen, setBenchOpen] = useState(false)
   const [book, setBook] = useState(false)
   const [mapOpen, setMapOpen] = useState(false)
+  const [techOpen, setTechOpen] = useState(false)
   const [archiveOpen, setArchiveOpen] = useState(false)
   const [ending, setEnding] = useState(false)
   const [notice, setNotice] = useState('')
@@ -28,7 +34,7 @@ export function Core({ save, update, onBack, onLab, summary, onTravel }: {
   const archiveDialog = useRef<HTMLDialogElement>(null)
   const endingDialog = useRef<HTMLDialogElement>(null)
 
-  const modal = benchOpen || book || mapOpen || archiveOpen || ending
+  const modal = benchOpen || book || mapOpen || techOpen || archiveOpen || ending
   const walker = useWalker(save.x, modal, interact, (x) => update({ ...save, x }))
   const place = nearbyCorePlace(walker.player.x)
 
@@ -122,6 +128,7 @@ export function Core({ save, update, onBack, onLab, summary, onTravel }: {
         summary={summary}
         onBook={() => { walker.halt(); setBook(true) }}
         onMap={() => { walker.halt(); setMapOpen(true) }}
+        onTech={() => { walker.halt(); setTechOpen(true) }}
         onLab={() => { update({ ...save, x: walker.location() }); onLab() }}
       />
       <div className="valley-content">
@@ -178,7 +185,8 @@ export function Core({ save, update, onBack, onLab, summary, onTravel }: {
       </div>
 
       {book && <DiscoveryBook summary={summary} close={() => setBook(false)} />}
-      {mapOpen && <RegionMapDialog current="core" summary={summary} onTravel={(region) => { setMapOpen(false); onTravel(region) }} close={() => setMapOpen(false)} />}
+      {mapOpen && <RegionMapDialog current="core" summary={summary} onTravel={(region) => { setMapOpen(false); onTravel(region) }} onReset={() => { setMapOpen(false); onReset() }} close={() => setMapOpen(false)} />}
+      {techOpen && <TechTreeDialog summary={summary} tech={tech} onUnlock={onUnlockTech} onLab={onLab} close={() => setTechOpen(false)} />}
 
       {archiveOpen && (
         <dialog ref={archiveDialog} className="valley-dialog" aria-labelledby="archive-title" onClose={() => setArchiveOpen(false)}>

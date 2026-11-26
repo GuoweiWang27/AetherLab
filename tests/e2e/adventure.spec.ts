@@ -104,7 +104,7 @@ test('jumps, completes the river valley story offline and resets on reload', asy
   await expect(page.getByRole('dialog', { name: '河谷序章已完成' })).toBeVisible()
   await button(page, '返回河谷').click()
   await page.reload()
-  await expect(page.getByText('查看失去供水的实验站')).toBeVisible()
+  await expect(page.getByText('河谷序章已完成')).toBeVisible()
   await button(page, '自由实验室').click()
   await expect(page.getByRole('img', { name: '模拟画布', exact: true })).toBeVisible()
   expect(errors).toEqual([])
