@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { paintAvatar, paintWaypoint } from './landscape'
 import { mapHeight, mapWidth } from './progress'
 
-export function TerrainMap({ x, facing, walking, wet = false, paint, label, target }: {
+export function TerrainMap({ x, facing, walking, lift = 0, wet = false, paint, label, target }: {
   x: number
   facing: -1 | 1
   walking: boolean
+  lift?: number
   wet?: boolean
   paint: (context: CanvasRenderingContext2D) => void
   label: string
@@ -43,9 +44,9 @@ export function TerrainMap({ x, facing, walking, wet = false, paint, label, targ
     context.save()
     context.translate(-offset, 0)
     if (target) paintWaypoint(context, target.x, target.y)
-    paintAvatar(context, x, facing, walking, wet)
+    paintAvatar(context, x, facing, walking, wet, lift)
     context.restore()
-  }, [x, facing, walking, paint, target, wet, width])
+  }, [x, facing, walking, lift, paint, target, wet, width])
 
-  return <canvas ref={canvas} className="valley-map" width={width} height={mapHeight} role="img" aria-label={label} />
+  return <canvas ref={canvas} className="valley-map" width={width} height={mapHeight} role="img" aria-label={label} data-airborne={lift > 0} />
 }

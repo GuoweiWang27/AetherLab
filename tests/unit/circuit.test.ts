@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { solveCircuit } from '../../src/engine/circuit'
 import { measure, protect } from '../../src/adventure/ruinsState'
 import type { Wiring } from '../../src/adventure/ruinsState'
+import { initialSample, stepSample } from '../../src/adventure/thermostat'
 
 const source = { a: 'p', b: 'n', emf: 6, ohms: 1 }
 const layout = { battery: { x: 18, y: 30 }, lamp: { x: 50, y: 70 }, switch: { x: 78, y: 30 }, copper: { x: 78, y: 70 }, glass: { x: 18, y: 70 } }
@@ -30,7 +31,7 @@ describe('steady-state DC', () => {
   })
 
   it('keeps open circuits dark and distinguishes copper from glass', () => {
-    expect(measure({ ...loop, closed: false })).toEqual({ voltage: 6, current: 0, power: 0 })
+    expect(measure({ ...loop, closed: false })).toMatchObject({ voltage: 6, current: 0, power: 0 })
     expect(measure({ ...loop, wires: [loop.wires[0]!] }).power).toBe(0)
     for (const material of ['copper', 'glass'] as const) {
       const wired = { ...loop, wires: [
@@ -43,10 +44,30 @@ describe('steady-state DC', () => {
   it('records the finite short-circuit current and cuts supply until reset', () => {
     const tripped = protect({ ...loop, wires: [...loop.wires, ['battery:0', 'battery:1']] })
     expect(tripped.trip).toBe(6)
-    expect(measure(tripped)).toEqual({ voltage: 0, current: 0, power: 0 })
+    expect(measure(tripped)).toMatchObject({ voltage: 0, current: 0, power: 0 })
     expect(measure({ ...tripped, wires: loop.wires }).current).toBe(0)
     const restored = measure({ ...loop, trip: null })
     expect(restored.current).toBeCloseTo(0.5)
     expect(restored.power).toBeCloseTo(2.75)
+  })
+
+  it('uses measured heater power and cycles across the thermostat thresholds', () => {
+    const wiring: Wiring = {
+      ...loop, layout: { ...layout, heater: { x: 30, y: 30 } },
+      wires: [['battery:0', 'switch:0'], ['switch:1', 'heater:0'], ['heater:1', 'battery:1']],
+    }
+    const power = measure(wiring).heaterPower
+    expect(power).toBeCloseTo(2.109375)
+    expect(measure(wiring, true, false).heaterPower).toBe(0)
+    let sample = initialSample
+    let resumed = false
+    for (let i = 0; i < 600; i++) {
+      const next = stepSample(sample, sample.demand ? power : 0, true)
+      resumed ||= !sample.demand && next.demand
+      sample = next
+    }
+    expect(resumed).toBe(true)
+    expect(sample.held).toBeGreaterThan(120)
+    expect(stepSample(sample, 0, false).held).toBe(0)
   })
 })

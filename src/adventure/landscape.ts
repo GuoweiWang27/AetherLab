@@ -114,10 +114,11 @@ export function paintTerrain(c: Context, cavePowered: boolean, caveOpen: boolean
   }
 }
 
-export function paintAvatar(c: Context, x: number, facing: -1 | 1, walking: boolean, wet: boolean) {
-  const foot = wet ? floor + 5 : floor
+export function paintAvatar(c: Context, x: number, facing: -1 | 1, walking: boolean, wet: boolean, lift: number) {
+  const ground = wet ? floor + 5 : floor
+  const foot = ground - lift
   const gait = walking ? Math.floor(x / 5) % 2 : 0
-  block(c, '#172c39', x - 8, foot, 16, 2)
+  block(c, '#172c39', x - 8, ground, 16, 2)
   block(c, '#0f1f2b', x - 5, foot - 7 + gait, 4, 7 - gait)
   block(c, '#0f1f2b', x + 2, foot - 7, 4, 7 - gait)
   block(c, '#243a4c', x - 6, foot - 15, 12, 9)

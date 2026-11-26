@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUp } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { mapWidth } from './progress'
@@ -10,13 +10,15 @@ export function useWalker(initialX: number, blocked: boolean, interact: () => vo
   const position = useRef(initialX)
   const keys = useRef(new Set<string>())
   const pointer = useRef<Direction | 0>(0)
-  const [player, setPlayer] = useState({ x: initialX, facing: 1 as Direction, walking: false })
+  const airborne = useRef(0)
+  const [player, setPlayer] = useState({ x: initialX, facing: 1 as Direction, walking: false, lift: 0 })
   const save = useEffectEvent(onStop)
 
   function halt() {
     keys.current.clear()
     pointer.current = 0
-    setPlayer((previous) => previous.walking ? { ...previous, walking: false } : previous)
+    airborne.current = 0
+    setPlayer((previous) => previous.walking || previous.lift ? { ...previous, walking: false, lift: 0 } : previous)
   }
 
   function moveBy(delta: number) {
@@ -25,7 +27,8 @@ export function useWalker(initialX: number, blocked: boolean, interact: () => vo
   }
 
   function nudge(direction: Direction, distance = 12) {
-    setPlayer({ x: moveBy(direction * distance), facing: direction, walking: false })
+    const x = moveBy(direction * distance)
+    setPlayer((previous) => ({ ...previous, x, facing: direction, walking: false }))
     onStop(position.current)
   }
 
@@ -46,7 +49,16 @@ export function useWalker(initialX: number, blocked: boolean, interact: () => vo
       event.preventDefault()
       interact()
     }
+    if (event.code === 'Space' && !(event.target instanceof HTMLElement &&
+      event.target.closest('button:focus-visible, input, select, textarea, a:focus-visible, [contenteditable]'))) {
+      event.preventDefault()
+      if (!event.repeat) jump()
+    }
   })
+
+  function jump() {
+    if (!blocked && airborne.current === 0) airborne.current = 1
+  }
 
   useEffect(() => {
     const down = (event: KeyboardEvent) => handleKey(event)
@@ -72,23 +84,30 @@ export function useWalker(initialX: number, blocked: boolean, interact: () => vo
       const direction = pointer.current ||
         Number(keys.current.has('KeyD') || keys.current.has('ArrowRight')) -
         Number(keys.current.has('KeyA') || keys.current.has('ArrowLeft'))
-      if (direction) {
-        const x = moveBy(elapsed * direction * 0.113)
-        const facing = direction > 0 ? 1 : -1
-        setPlayer((previous) => previous.x === x && previous.walking && previous.facing === facing ? previous : { x, facing, walking: true })
-        walking = true
-      } else if (walking) {
-        setPlayer((previous) => previous.walking ? { ...previous, walking: false } : previous)
-        save(position.current)
-        walking = false
+      const jumping = airborne.current > 0
+      if (jumping) {
+        airborne.current += elapsed
+        if (airborne.current >= 560) airborne.current = 0
       }
+      const phase = airborne.current / 560
+      const lift = Math.round(140 * phase * (1 - phase))
+      if (direction || walking || jumping) {
+        const x = direction ? moveBy(elapsed * direction * 0.113) : Math.round(position.current)
+        setPlayer((previous) => {
+          const facing = direction ? direction > 0 ? 1 : -1 : previous.facing
+          return previous.x === x && previous.walking === Boolean(direction) && previous.facing === facing && previous.lift === lift
+            ? previous : { x, facing, walking: Boolean(direction), lift }
+        })
+      }
+      if (!direction && walking) save(position.current)
+      walking = Boolean(direction)
       frame = requestAnimationFrame(move)
     }
     frame = requestAnimationFrame(move)
     return () => cancelAnimationFrame(frame)
   }, [blocked])
 
-  return { player, location: () => position.current, halt, nudge, start }
+  return { player, location: () => position.current, halt, nudge, start, jump }
 }
 
 export function WalkingControls({ walker, label, onInteract }: {
@@ -107,6 +126,7 @@ export function WalkingControls({ walker, label, onInteract }: {
             onPointerUp={walker.halt} onPointerCancel={walker.halt}
             onClick={(event) => { if (!event.detail) walker.nudge(direction) }}><Icon /></button>
         })}
+        <button type="button" aria-label="跳跃" title="跳跃（空格）" onClick={walker.jump}><ArrowUp /></button>
       </div>
       <button type="button" className="valley-interact" disabled={!label} onClick={onInteract}><kbd>E</kbd>{label ?? '靠近地标后交互'}</button>
     </div>

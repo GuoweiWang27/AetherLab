@@ -1,4 +1,5 @@
 import { mapWidth } from './progress'
+import { explorationKeys } from './explorationStorage'
 
 export const cavePlaces = {
   exit: { x: 61, y: 95, name: '洞口石阶' },
@@ -32,7 +33,7 @@ export function caveAction(stage: CaveStage, place?: CavePlace): { label: string
 }
 
 export interface CaveSave { active: boolean; stage: CaveStage; x: number }
-const key = 'aetherlab.cave.v1'
+const key = explorationKeys.cave
 const initial: CaveSave = { active: false, stage: 'ore', x: 64 }
 let session = initial
 

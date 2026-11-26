@@ -3,10 +3,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { SimulationClock } from '../engine/clock'
 import { AdventureHeader, DiscoveryBook } from './AdventureHeader'
 import { CircuitBoard } from './CircuitBoard'
-import { measure } from './ruinsState'
+import { measure, newRuins } from './ruinsState'
 import type { RuinsSave } from './ruinsState'
 import { TerrainMap } from './TerrainMap'
 import { useWalker, WalkingControls } from './Walking'
+import { cool, initialSample, stepSample, warm } from './thermostat'
 
 const exit = { x: 63, y: 91 }
 const bench = { x: 245, y: 95 }
@@ -18,16 +19,20 @@ export function Ruins({ save, update, onBack, onLab }: {
   onBack: () => void
   onLab: () => void
 }) {
-  const [board, setBoard] = useState(false)
+  const [board, setBoard] = useState<'light' | 'heat' | null>(null)
   const [book, setBook] = useState(false)
   const [notice, setNotice] = useState('')
   const [stable, setStable] = useState(false)
   const workbench = useRef<HTMLDivElement>(null)
+  const [sample, setSample] = useState(initialSample)
+  const sampleRef = useRef(initialSample)
+  const wiring = save.heating ?? newRuins.wiring
+  const availableHeat = useMemo(() => measure(wiring).heaterPower, [wiring])
   const power = useMemo(() => measure(save.wiring).power, [save.wiring])
-  const walker = useWalker(save.x, board || book, interact, (x) => update({ ...save, x }))
+  const walker = useWalker(save.x, board !== null || book, interact, (x) => update({ ...save, x }))
   const nearby = (x: number) => Math.abs(walker.player.x - x) < 30
   const location = nearby(exit.x) ? '矿车入口' : nearby(bench.x) ? '接线台' : nearby(gate.x) ? '检修门' : '遗迹走廊'
-  const action = nearby(exit.x) ? '返回洞穴' : nearby(bench.x) ? '打开接线台' : nearby(gate.x) ? '检查检修门' : undefined
+  const action = nearby(exit.x) ? '返回洞穴' : nearby(bench.x) ? '打开接线台' : nearby(gate.x) ? save.opened ? '打开温控台' : '检查检修门' : undefined
 
   useEffect(() => {
     if (power < 2 || stable) return
@@ -49,12 +54,32 @@ export function Ruins({ save, update, onBack, onLab }: {
     if (board) workbench.current?.focus()
   }, [board])
 
+  useEffect(() => {
+    if (board !== 'heat') return
+    const clock = new SimulationClock()
+    let previous = performance.now()
+    let frame = 0
+    function tick(now: number) {
+      const steps = clock.advance(now - previous, 1)
+      previous = now
+      if (steps) {
+        let next = sampleRef.current
+        for (let i = 0; i < steps; i++) next = stepSample(next, next.demand ? availableHeat : 0, availableHeat > 0)
+        sampleRef.current = next
+        setSample(next)
+      }
+      frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [availableHeat, board, wiring])
+
   function interact() {
     if (!action || board || book) return
     walker.halt()
     if (nearby(exit.x)) { onBack(); return }
-    if (nearby(bench.x)) { setBoard(true); return }
-    if (save.opened) setNotice('检修门已打开。')
+    if (nearby(bench.x)) { setBoard('light'); return }
+    if (save.opened) { setBoard('heat'); return }
     else if (stable && power >= 2) {
       update({ ...save, x: walker.location(), opened: true })
       setNotice('检修照明恢复，门锁已解除。')
@@ -116,12 +141,25 @@ export function Ruins({ save, update, onBack, onLab }: {
         <WalkingControls walker={walker} label={board ? undefined : action} onInteract={interact} />
       </div>
       <section className="valley-objective ruins-objective" aria-live="polite">
-        <h2>{save.opened ? '检修门已打开' : stable ? '前往检修门' : '恢复检修照明'}</h2>
+        <h2>{save.regulated ? '恒温任务已完成' : save.opened ? '检修门已打开' : stable ? '前往检修门' : '恢复检修照明'}</h2>
+        {save.opened && !save.regulated && <p>到检修门旁打开温控台，使样品经历自动启停并保持在目标温度范围。</p>}
         {notice && <p>{notice}</p>}
       </section>
       {board && <div className="ruins-workbench" ref={workbench} tabIndex={-1}>
-        <div className="ruins-board-header"><h2><Lightbulb /> 检修照明电路</h2><button type="button" onClick={() => setBoard(false)}>关闭接线台</button></div>
-        <CircuitBoard wiring={save.wiring} change={(wiring) => { setStable(false); update({ ...save, wiring, x: walker.location() }) }} stable={stable} />
+        <div className="ruins-board-header"><h2><Lightbulb /> {board === 'heat' ? '样品恒温' : '检修照明电路'}</h2>
+          <button type="button" onClick={() => setBoard(null)}>关闭接线台</button></div>
+        {board === 'heat' && <div className="ruins-tools">
+          <span>样品温度 <strong>{sample.temperature.toFixed(1)} °C</strong></span>
+          <span>目标 {cool}–{warm} °C</span>
+          <span>{availableHeat <= 0 ? '加热回路无电流' : sample.demand ? '温控器请求加热' : '温控器已切断加热器'}</span>
+          <button type="button" disabled={availableHeat <= 0 || sample.held < 120 || save.regulated}
+            onClick={() => update({ ...save, regulated: true, x: walker.location() })}>记录恒温结果</button>
+        </div>}
+        <CircuitBoard key={board} wiring={board === 'heat' ? wiring : save.wiring} change={(next) => {
+          if (board === 'heat') { update({ ...save, heating: next, x: walker.location() }); return }
+          setStable(false)
+          update({ ...save, wiring: next, x: walker.location() })
+        }} stable={board === 'light' && stable} heating={board === 'heat'} heaterOn={sample.demand} />
       </div>}
     </div>
     {book && <DiscoveryBook foundSalt foundCopper foundCircuit={save.opened} close={() => setBook(false)} />}

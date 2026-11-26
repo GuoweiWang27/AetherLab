@@ -1,3 +1,5 @@
+import { explorationKeys } from './explorationStorage'
+
 export const places = {
   station: { x: 99, name: '河谷实验站' },
   pool: { x: 318, name: '盐水洼' },
@@ -39,7 +41,7 @@ export function fieldAction(stage: Stage, place: Place | undefined): { label: st
   return { label: stage === 'complete' ? '进入洞穴' : '查看洞穴入口' }
 }
 
-const key = 'aetherlab.valley.v1'
+const key = explorationKeys.valley
 export interface ValleySave { stage: Stage; x: number }
 const start: ValleySave = { stage: 'survey', x: 77 }
 let sessionSave = start

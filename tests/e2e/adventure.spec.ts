@@ -27,13 +27,17 @@ async function dragPart(page: Page, name: string, target: [number, number] | 'tr
   await page.mouse.up()
 }
 
-test('completes the river valley story in the offline HTML and restores progress', async ({ context, page }) => {
+test('jumps, completes the river valley story offline and resets on reload', async ({ context, page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await context.setOffline(true)
   await page.goto(new URL('../../AetherLab.html', import.meta.url).href)
   await button(page, '探索模式').click()
   await expect(page.getByRole('img', { name: '河谷地图' })).toBeVisible()
+  const map = page.getByRole('img', { name: '河谷地图' })
+  await page.keyboard.press('Space')
+  await expect(map).toHaveAttribute('data-airborne', 'true')
+  await expect(map).toHaveAttribute('data-airborne', 'false')
   await button(page, '发现图鉴').click()
   await expect(page.getByText('尚未发现可记录的流程')).toBeVisible()
   await button(page, '关闭发现图鉴').click()
@@ -43,7 +47,6 @@ test('completes the river valley story in the offline HTML and restores progress
   await walk(page, 'd', '盐水洼')
   await page.keyboard.press('e')
   await expect(page.getByText('盐水样本 ×1')).toBeVisible()
-  await page.reload()
   await expect(page.getByText('回实验站分离盐水')).toBeVisible()
   await walk(page, 'a', '河谷实验站')
   await page.keyboard.press('e')
@@ -91,7 +94,7 @@ test('completes the river valley story in the offline HTML and restores progress
   await expect(page.getByRole('dialog', { name: '河谷序章已完成' })).toBeVisible()
   await button(page, '返回河谷').click()
   await page.reload()
-  await expect(page.getByRole('heading', { name: '河谷序章已完成' })).toBeVisible()
+  await expect(page.getByText('查看失去供水的实验站')).toBeVisible()
   await button(page, '自由实验室').click()
   await expect(page.getByRole('img', { name: '模拟画布', exact: true })).toBeVisible()
   expect(errors).toEqual([])
@@ -110,8 +113,6 @@ test('continues an old valley save into the cave and repairs the tracks offline'
   await expect(page.getByRole('img', { name: '铜矿洞穴地图' })).toBeVisible()
   await walk(page, 'd', '铜矿脉', 'cave')
   await page.keyboard.press('e')
-  await expect(page.getByText('收集熔炼用的煤')).toBeVisible()
-  await page.reload()
   await expect(page.getByText('收集熔炼用的煤')).toBeVisible()
   await walk(page, 'd', '煤层', 'cave')
   await page.keyboard.press('e')
@@ -136,7 +137,6 @@ test('continues an old valley save into the cave and repairs the tracks offline'
   await page.keyboard.press('e')
   await expect(page.getByRole('dialog', { name: '铜矿洞穴已完成' })).toBeVisible()
   await button(page, '返回洞穴').click()
-  await page.reload()
   await expect(page.getByRole('heading', { name: '铜矿洞穴已完成' })).toBeVisible()
 })
 

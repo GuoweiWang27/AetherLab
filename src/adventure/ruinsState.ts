@@ -1,6 +1,7 @@
 import { solveCircuit } from '../engine/circuit'
 import type { Wire } from '../engine/circuit'
 import { mapWidth } from './progress'
+import { explorationKeys } from './explorationStorage'
 
 export const parts = {
   battery: { name: '电池', terminals: ['正极', '负极'] },
@@ -8,6 +9,7 @@ export const parts = {
   lamp: { name: '检修灯', terminals: ['左端', '右端'] },
   copper: { name: '铜块', terminals: ['左端', '右端'] },
   glass: { name: '玻璃块', terminals: ['左端', '右端'] },
+  heater: { name: '电阻加热器', terminals: ['左端', '右端'] },
 } as const
 export type Part = keyof typeof parts
 export const partIds = Object.keys(parts) as Part[]
@@ -24,8 +26,8 @@ export interface Wiring {
   closed: boolean
   trip: number | null
 }
-export interface RuinsSave { active: boolean; x: number; opened: boolean; wiring: Wiring }
-const key = 'aetherlab.ruins.v1'
+export interface RuinsSave { active: boolean; x: number; opened: boolean; wiring: Wiring; heating?: Wiring; regulated?: boolean }
+const key = explorationKeys.ruins
 export const newRuins: RuinsSave = { active: false, x: 72, opened: false, wiring: { layout: {}, wires: [], closed: false, trip: null } }
 let session = newRuins
 
@@ -34,25 +36,31 @@ export function readRuins(): RuinsSave {
     const raw = JSON.parse(localStorage.getItem(key) ?? 'null') as RuinsSave | null
     if (!raw || typeof raw.active !== 'boolean' || typeof raw.opened !== 'boolean' ||
       !Number.isFinite(raw.x) || raw.x < 12 || raw.x > mapWidth - 12) return newRuins
-    const wiring = raw.wiring
-    if (!wiring?.layout || typeof wiring.layout !== 'object' || Array.isArray(wiring.layout) ||
-      typeof wiring.closed !== 'boolean' || !Array.isArray(wiring.wires) ||
-      wiring.wires.length > 45 || !(wiring.trip === null || Number.isFinite(wiring.trip) && wiring.trip > 0.8 && wiring.trip <= 6)) return newRuins
-    const layout: Wiring['layout'] = {}
-    for (const id of partIds) {
-      const point = wiring.layout[id]
-      if (!point) continue
-      if (!Number.isFinite(point.x) || point.x < 12 || point.x > 88 || !Number.isFinite(point.y) || point.y < 14 || point.y > 86) return newRuins
-      layout[id] = point
-    }
-    const valid = new Set(partIds.filter((id) => layout[id]).flatMap((id) => [terminal(id, 0), terminal(id, 1)]))
-    if (wiring.wires.some((wire) => !Array.isArray(wire) || wire.length !== 2 ||
-      wire[0] === wire[1] || !valid.has(wire[0]) || !valid.has(wire[1]))) return newRuins
-    if (new Set(wiring.wires.map(([a, b]) => a < b ? `${a}-${b}` : `${b}-${a}`)).size !== wiring.wires.length) return newRuins
-    return { active: raw.active, x: raw.x, opened: raw.opened, wiring: protect({ ...wiring, layout }) }
+    const wiring = readWiring(raw.wiring)
+    if (!wiring) return newRuins
+    return { active: raw.active, x: raw.x, opened: raw.opened, wiring,
+      heating: readWiring(raw.heating), regulated: raw.opened && raw.regulated === true }
   } catch {
     return session
   }
+}
+
+function readWiring(wiring: Wiring | undefined): Wiring | undefined {
+  if (!wiring?.layout || typeof wiring.layout !== 'object' || Array.isArray(wiring.layout) ||
+    typeof wiring.closed !== 'boolean' || !Array.isArray(wiring.wires) ||
+    wiring.wires.length > 66 || !(wiring.trip === null || Number.isFinite(wiring.trip) && wiring.trip > 0.8 && wiring.trip <= 6)) return
+  const layout: Wiring['layout'] = {}
+  for (const id of partIds) {
+    const point = wiring.layout[id]
+    if (!point) continue
+    if (!Number.isFinite(point.x) || point.x < 12 || point.x > 88 || !Number.isFinite(point.y) || point.y < 14 || point.y > 86) return
+    layout[id] = point
+  }
+  const valid = new Set(partIds.filter((id) => layout[id]).flatMap((id) => [terminal(id, 0), terminal(id, 1)]))
+  if (wiring.wires.some((wire) => !Array.isArray(wire) || wire.length !== 2 ||
+    wire[0] === wire[1] || !valid.has(wire[0]) || !valid.has(wire[1]))) return
+  if (new Set(wiring.wires.map(([a, b]) => a < b ? `${a}-${b}` : `${b}-${a}`)).size !== wiring.wires.length) return
+  return protect({ ...wiring, layout })
 }
 
 export function saveRuins(value: RuinsSave) {
@@ -60,15 +68,19 @@ export function saveRuins(value: RuinsSave) {
   try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* Keep this session playable. */ }
 }
 
-export function measure(wiring: Wiring, enabled = wiring.trip === null) {
+export function measure(wiring: Wiring, enabled = wiring.trip === null, heaterOn = true) {
   const wires = [...wiring.wires]
   if (wiring.layout.copper) wires.push(['copper:0', 'copper:1'])
   if (wiring.layout.switch && wiring.closed) wires.push(['switch:0', 'switch:1'])
-  const [lamp, source] = solveCircuit(terminalIds, wires, [
+  const [lamp, ...loads] = solveCircuit(terminalIds, wires, [
     { a: 'lamp:0', b: 'lamp:1', ohms: 11 },
     ...(enabled && wiring.layout.battery ? [{ a: 'battery:0', b: 'battery:1', ohms: 1, emf: 6 }] : []),
+    ...(heaterOn && wiring.layout.heater ? [{ a: 'heater:0', b: 'heater:1', ohms: 15 }] : []),
   ])
-  return { voltage: source?.volts ?? 0, current: Math.abs(source?.amps ?? 0), power: lamp?.watts ?? 0 }
+  const sourcePresent = enabled && !!wiring.layout.battery
+  const source = sourcePresent ? loads[0] : undefined
+  const heater = heaterOn && wiring.layout.heater ? loads[sourcePresent ? 1 : 0] : undefined
+  return { voltage: source?.volts ?? 0, current: Math.abs(source?.amps ?? 0), power: lamp?.watts ?? 0, heaterPower: heater?.watts ?? 0 }
 }
 
 export function protect(wiring: Wiring) {
