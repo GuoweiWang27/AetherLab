@@ -3,14 +3,14 @@ import type { Page } from '@playwright/test'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
-async function walk(page: Page, place: string) {
-  await page.keyboard.down('d')
+async function walk(page: Page, place: string, direction = 'd') {
+  await page.keyboard.down(direction)
   try {
     await expect.poll(() => page.getByTestId('ruins-location').textContent(), { intervals: [35] }).toBe(place)
-  } finally { await page.keyboard.up('d') }
+  } finally { await page.keyboard.up(direction) }
 }
 
-test('restores lighting, regulates temperature offline and resets on reload', async ({ context, page }) => {
+test('restores lighting, regulates temperature, completes transport offline and resets on reload', async ({ context, page }) => {
   await context.setOffline(true)
   await page.addInitScript(() => {
     localStorage.setItem('aetherlab.valley.v1', JSON.stringify({ stage: 'complete', x: 499 }))
@@ -84,6 +84,26 @@ test('restores lighting, regulates temperature offline and resets on reload', as
   await expect(button(page, '记录恒温结果')).toBeEnabled({ timeout: 12000 })
   await button(page, '记录恒温结果').click()
   await expect(page.getByRole('heading', { name: '恒温任务已完成' })).toBeVisible()
+  await button(page, '关闭接线台').click()
+  await walk(page, '输送台', 'a')
+  await page.getByRole('button', { name: /打开输送台/ }).click()
+  for (const name of ['电池', '开关', '送料器', '回收器']) {
+    await button(page, name).press('Enter')
+    await button(page, `放置${name}`).press('Enter')
+  }
+  await wire('电池正极', '开关左端')
+  for (const device of ['送料器', '回收器']) {
+    await wire('开关右端', device + '左端')
+    await wire(device + '右端', '电池负极')
+  }
+  await page.getByLabel('停料规则').selectOption('fed')
+  await button(page, '合上开关').click()
+  await button(page, '运行批次').click()
+  await expect(button(page, '记录回收结果')).toBeEnabled()
+  await expect(page.getByTestId('transport-recovered')).toHaveText('12 粒')
+  await expect(page.getByText('控制器已切断送料支路。')).toBeVisible()
+  await button(page, '记录回收结果').click()
+  await expect(page.getByRole('heading', { name: '定量回收已完成' })).toBeVisible()
   await page.reload()
   await expect(page.getByText('查看失去供水的实验站')).toBeVisible()
   expect(await page.evaluate(() => localStorage.getItem('aetherlab.ruins.v1'))).toBeNull()

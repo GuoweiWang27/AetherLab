@@ -8,10 +8,12 @@ import type { RuinsSave } from './ruinsState'
 import { TerrainMap } from './TerrainMap'
 import { useWalker, WalkingControls } from './Walking'
 import { cool, initialSample, stepSample, warm } from './thermostat'
+import { TransportBench } from './TransportBench'
 
 const exit = { x: 63, y: 91 }
 const bench = { x: 245, y: 95 }
 const gate = { x: 502, y: 88 }
+const transport = { x: 372, y: 93 }
 
 export function Ruins({ save, update, onBack, onLab }: {
   save: RuinsSave
@@ -19,7 +21,7 @@ export function Ruins({ save, update, onBack, onLab }: {
   onBack: () => void
   onLab: () => void
 }) {
-  const [board, setBoard] = useState<'light' | 'heat' | null>(null)
+  const [board, setBoard] = useState<'light' | 'heat' | 'transport' | null>(null)
   const [book, setBook] = useState(false)
   const [notice, setNotice] = useState('')
   const [stable, setStable] = useState(false)
@@ -31,8 +33,11 @@ export function Ruins({ save, update, onBack, onLab }: {
   const power = useMemo(() => measure(save.wiring).power, [save.wiring])
   const walker = useWalker(save.x, board !== null || book, interact, (x) => update({ ...save, x }))
   const nearby = (x: number) => Math.abs(walker.player.x - x) < 30
-  const location = nearby(exit.x) ? '矿车入口' : nearby(bench.x) ? '接线台' : nearby(gate.x) ? '检修门' : '遗迹走廊'
-  const action = nearby(exit.x) ? '返回洞穴' : nearby(bench.x) ? '打开接线台' : nearby(gate.x) ? save.opened ? '打开温控台' : '检查检修门' : undefined
+  const nearTransport = save.regulated && nearby(transport.x)
+  const location = nearby(exit.x) ? '矿车入口' : nearby(bench.x) ? '接线台'
+    : nearby(gate.x) ? '检修门' : nearTransport ? '输送台' : '遗迹走廊'
+  const action = nearby(exit.x) ? '返回洞穴' : nearby(bench.x) ? '打开接线台'
+    : nearby(gate.x) ? save.opened ? '打开温控台' : '检查检修门' : nearTransport ? '打开输送台' : undefined
 
   useEffect(() => {
     if (power < 2 || stable) return
@@ -79,6 +84,7 @@ export function Ruins({ save, update, onBack, onLab }: {
     walker.halt()
     if (nearby(exit.x)) { onBack(); return }
     if (nearby(bench.x)) { setBoard('light'); return }
+    if (nearTransport) { setBoard('transport'); return }
     if (save.opened) { setBoard('heat'); return }
     else if (stable && power >= 2) {
       update({ ...save, x: walker.location(), opened: true })
@@ -112,6 +118,13 @@ export function Ruins({ save, update, onBack, onLab }: {
     block('#78878b', 275, 144, 5, 28)
     block('#1a2d3a', 220, 113, 46, 24)
     block('#7aa99f', 226, 118, 33, 11)
+    if (save.regulated) {
+      block('#728983', 337, 137, 72, 9)
+      block('#3c5055', 342, 146, 8, 26)
+      block('#3c5055', 396, 146, 8, 26)
+      block('#bb966b', 349, 121, 20, 16)
+      block('#77aaa2', 382, 126, 16, 11)
+    }
     block('#81928b', 473, 84, 58, 88)
     block('#111e28', 479, 91, 46, 81)
     if (!save.opened) {
@@ -127,7 +140,7 @@ export function Ruins({ save, update, onBack, onLab }: {
       c.fillRect(425, 0, 151, 151)
     }
     block(power > 0 ? '#ffdc8b' : '#4e6268', 491, 63, 21, 5)
-  }, [save.opened, power])
+  }, [save.opened, save.regulated, power])
 
   return <main className="valley ruins" aria-labelledby="ruins-title">
     <AdventureHeader onBook={() => { walker.halt(); setBook(true) }} onLab={() => { update({ ...save, x: walker.location() }); onLab() }} />
@@ -137,16 +150,18 @@ export function Ruins({ save, update, onBack, onLab }: {
         <div className="valley-location" data-testid="ruins-location"><DoorOpen />{location}</div>
       </div>
       <div className="valley-scene">
-        <TerrainMap {...walker.player} paint={paint} label="遗迹检修间地图" target={save.opened ? null : stable ? gate : bench} />
+        <TerrainMap {...walker.player} paint={paint} label="遗迹检修间地图"
+          target={save.sorted ? null : save.regulated ? transport : save.opened || stable ? gate : bench} />
         <WalkingControls walker={walker} label={board ? undefined : action} onInteract={interact} />
       </div>
       <section className="valley-objective ruins-objective" aria-live="polite">
-        <h2>{save.regulated ? '恒温任务已完成' : save.opened ? '检修门已打开' : stable ? '前往检修门' : '恢复检修照明'}</h2>
+        <h2>{save.sorted ? '定量回收已完成' : save.regulated ? '恒温任务已完成' : save.opened ? '检修门已打开' : stable ? '前往检修门' : '恢复检修照明'}</h2>
+        {save.regulated && !save.sorted && <p>前往输送台，配置送料器、回收器和计数控制。</p>}
         {save.opened && !save.regulated && <p>到检修门旁打开温控台，使样品经历自动启停并保持在目标温度范围。</p>}
         {notice && <p>{notice}</p>}
       </section>
       {board && <div className="ruins-workbench" ref={workbench} tabIndex={-1}>
-        <div className="ruins-board-header"><h2><Lightbulb /> {board === 'heat' ? '样品恒温' : '检修照明电路'}</h2>
+        <div className="ruins-board-header"><h2><Lightbulb /> {board === 'transport' ? '定量回收' : board === 'heat' ? '样品恒温' : '检修照明电路'}</h2>
           <button type="button" onClick={() => setBoard(null)}>关闭接线台</button></div>
         {board === 'heat' && <div className="ruins-tools">
           <span>样品温度 <strong>{sample.temperature.toFixed(1)} °C</strong></span>
@@ -155,13 +170,16 @@ export function Ruins({ save, update, onBack, onLab }: {
           <button type="button" disabled={availableHeat <= 0 || sample.held < 120 || save.regulated}
             onClick={() => update({ ...save, regulated: true, x: walker.location() })}>记录恒温结果</button>
         </div>}
-        <CircuitBoard key={board} wiring={board === 'heat' ? wiring : save.wiring} change={(next) => {
+        {board === 'transport' ? <TransportBench wiring={save.transport ?? newRuins.wiring}
+          change={(next) => update({ ...save, transport: next, x: walker.location() })}
+          completed={!!save.sorted} record={() => update({ ...save, sorted: true, x: walker.location() })} />
+          : <CircuitBoard key={board} wiring={board === 'heat' ? wiring : save.wiring} change={(next) => {
           if (board === 'heat') { update({ ...save, heating: next, x: walker.location() }); return }
           setStable(false)
           update({ ...save, wiring: next, x: walker.location() })
-        }} stable={board === 'light' && stable} heating={board === 'heat'} heaterOn={sample.demand} />
+        }} stable={board === 'light' && stable} mode={board} loadOn={sample.demand} />}
       </div>}
     </div>
-    {book && <DiscoveryBook foundSalt foundCopper foundCircuit={save.opened} close={() => setBook(false)} />}
+    {book && <DiscoveryBook foundSalt foundCopper foundCircuit={save.opened} foundTransport={save.sorted} close={() => setBook(false)} />}
   </main>
 }

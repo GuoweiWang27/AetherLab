@@ -3,6 +3,8 @@ import { solveCircuit } from '../../src/engine/circuit'
 import { measure, protect } from '../../src/adventure/ruinsState'
 import type { Wiring } from '../../src/adventure/ruinsState'
 import { initialSample, stepSample } from '../../src/adventure/thermostat'
+import { batchComplete, batchSize, initialBatch, reachedLimit, stepBatch } from '../../src/adventure/transport'
+import type { ControlRule } from '../../src/adventure/transport'
 
 const source = { a: 'p', b: 'n', emf: 6, ohms: 1 }
 const layout = { battery: { x: 18, y: 30 }, lamp: { x: 50, y: 70 }, switch: { x: 78, y: 30 }, copper: { x: 78, y: 70 }, glass: { x: 18, y: 70 } }
@@ -69,5 +71,42 @@ describe('steady-state DC', () => {
     expect(resumed).toBe(true)
     expect(sample.held).toBeGreaterThan(120)
     expect(stepSample(sample, 0, false).held).toBe(0)
+  })
+
+  it('cuts feed while preserving the parallel collector branch', () => {
+    const wiring: Wiring = { ...loop, layout: { ...layout, feeder: layout.lamp, collector: layout.copper }, wires: [
+      ['battery:0', 'switch:0'], ['switch:1', 'feeder:0'], ['switch:1', 'collector:0'],
+      ['feeder:1', 'battery:1'], ['collector:1', 'battery:1'],
+    ] }
+    expect(measure(wiring).feederPower).toBeGreaterThan(1)
+    const stopped = measure(wiring, true, false)
+    expect(stopped.feederPower).toBe(0)
+    expect(stopped.collectorPower).toBeGreaterThan(1)
+  })
+})
+
+describe('material transport', () => {
+  function run(sensor: ControlRule['sensor'], collectorPowered: boolean) {
+    const rule: ControlRule = { sensor, threshold: 12 }
+    let batch = initialBatch
+    for (let tick = 0; tick < 480; tick++) {
+      batch = stepBatch(batch, rule, !reachedLimit(batch, rule), collectorPowered)
+      expect(batchSize - batch.fed + batch.recovered + batch.rejected + batch.transit.length).toBe(batchSize)
+    }
+    return { batch, rule }
+  }
+
+  it('releases exactly the threshold when feedback counts at the feeder', () => {
+    const { batch, rule } = run('fed', true)
+    expect(batchComplete(batch, rule)).toBe(true)
+  })
+
+  it('models downstream overshoot and losses without a powered collector', () => {
+    const late = run('recovered', true)
+    expect(late.batch.recovered).toBeGreaterThan(12)
+    expect(batchComplete(late.batch, late.rule)).toBe(false)
+    const unpowered = run('fed', false)
+    expect(unpowered.batch.rejected).toBe(12)
+    expect(batchComplete(unpowered.batch, unpowered.rule)).toBe(false)
   })
 })

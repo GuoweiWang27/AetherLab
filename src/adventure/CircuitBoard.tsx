@@ -1,15 +1,21 @@
-import { Battery, Box, Cable, Flame, Lightbulb, ToggleLeft, Trash2 } from 'lucide-react'
+import { Battery, Box, Cable, Flame, Lightbulb, PackageCheck, PackageOpen, ToggleLeft, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { measure, partIds, parts, protect, terminal, terminalName } from './ruinsState'
 import type { Part, Position, Wiring } from './ruinsState'
 
-const icons = { battery: Battery, lamp: Lightbulb, switch: ToggleLeft, copper: Box, glass: Box, heater: Flame }
+const icons = { battery: Battery, lamp: Lightbulb, switch: ToggleLeft, copper: Box, glass: Box, heater: Flame, feeder: PackageOpen, collector: PackageCheck }
 const wireColors = ['#78dacf', '#dfad7d', '#98b6ed', '#e1a1c7']
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
-export function CircuitBoard({ wiring, change, stable, heating = false, heaterOn = true }: {
-  wiring: Wiring; change: (next: Wiring) => void; stable: boolean; heating?: boolean; heaterOn?: boolean
+const availableParts: Record<'light' | 'heat' | 'transport', readonly Part[]> = {
+  light: ['battery', 'switch', 'lamp', 'copper', 'glass'],
+  heat: ['battery', 'switch', 'heater', 'copper', 'glass'],
+  transport: ['battery', 'switch', 'feeder', 'collector', 'copper', 'glass'],
+}
+
+export function CircuitBoard({ wiring, change, stable = false, mode = 'light', loadOn = true }: {
+  wiring: Wiring; change: (next: Wiring) => void; stable?: boolean; mode?: keyof typeof availableParts; loadOn?: boolean
 }) {
   const board = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -20,8 +26,9 @@ export function CircuitBoard({ wiring, change, stable, heating = false, heaterOn
   const [hint, setHint] = useState(false)
   const [example, setExample] = useState(false)
   const [message, setMessage] = useState('')
-  const readings = useMemo(() => measure(wiring, undefined, heaterOn), [wiring, heaterOn])
-  const load = heating ? '电阻加热器' : '检修灯'
+  const readings = useMemo(() => measure(wiring, undefined, loadOn), [wiring, loadOn])
+  const load = mode === 'heat' ? '电阻加热器' : '检修灯'
+  const transport = mode === 'transport'
   const layout = useMemo(() => preview ? { ...wiring.layout, [preview.id]: preview.point } : wiring.layout, [preview, wiring.layout])
 
   useEffect(() => {
@@ -104,7 +111,7 @@ export function CircuitBoard({ wiring, change, stable, heating = false, heaterOn
     <section className="ruins-circuit" aria-label="直流电路板">
       <div className="ruins-tools">
         <span>部件架</span>
-        {partIds.filter((id) => !wiring.layout[id] && id !== (heating ? 'lamp' : 'heater')).map((id) => {
+        {availableParts[mode].filter((id) => !wiring.layout[id]).map((id) => {
           const Icon = icons[id]
           return <button type="button" className="ruins-drag" key={id} {...dragHandlers(id)}
             aria-pressed={placement === id} onClick={() => { setPlacement(placement === id ? null : id); setSelected(null) }}><Icon />{parts[id].name}</button>
@@ -112,21 +119,27 @@ export function CircuitBoard({ wiring, change, stable, heating = false, heaterOn
         <button type="button" aria-expanded={hint} onClick={() => { setHint(!hint); setExample(false) }}>提示</button>
       </div>
       {hint && <div className="apparatus-hint">
-        <p>电流需要闭合回路。先看开关能否接通，再想想{load}的两个端子如何分别通向电池两极。</p>
+        <p>{transport ? '送料器停止后，回收器还要继续收走途中的材料。想一想怎样让两台设备各有一条供电支路。' : `电流需要闭合回路。先看开关能否接通，再想想${load}的两个端子如何分别通向电池两极。`}</p>
         <button type="button" aria-expanded={example} onClick={() => setExample(!example)}>接线建议</button>
-        {example && <p>依次连接电池正极到开关左端、开关右端到{load}左端、{load}右端到电池负极。合上开关，观察读数变化。</p>}
+        {example && <p>{transport
+          ? '电池正极接开关左端，开关右端分别接两台设备的左端，两台设备的右端都接回电池负极。选择送料计数规则，把阈值设为目标数量，再合上开关运行批次。'
+          : `依次连接电池正极到开关左端、开关右端到${load}左端、${load}右端到电池负极。合上开关，观察读数变化。`}</p>}
       </div>}
       <div ref={board} className="ruins-board" data-testid="circuit-board">
         <canvas ref={canvas} width={1000} height={500} aria-hidden="true" />
         {placement && <button type="button" className="ruins-placement" aria-label={`放置${parts[placement].name}`}
-          onClick={(event) => place(placement, event.detail ? position(event.clientX, event.clientY) : { x: 18 + partIds.indexOf(placement) % 3 * 31, y: partIds.indexOf(placement) < 3 ? 34 : 70 })}>
+          onClick={(event) => {
+            const index = availableParts[mode].indexOf(placement)
+            place(placement, event.detail ? position(event.clientX, event.clientY) : { x: 18 + index % 3 * 31, y: index < 3 ? 34 : 70 })
+          }}>
           <span>点电路板放置{parts[placement].name}</span>
         </button>}
         {partIds.filter((id) => layout[id]).map((id) => {
           const point = layout[id]!
           const Icon = icons[id]
           return <div key={id} className="ruins-part" style={{ left: `${point.x}%`, top: `${point.y}%` }}
-            data-lit={(id === 'lamp' && readings.power > 0.01) || (id === 'heater' && readings.heaterPower > 0.01)}>
+            data-lit={(id === 'lamp' && readings.power > 0.01) || (id === 'heater' && readings.heaterPower > 0.01) ||
+              (id === 'feeder' && readings.feederPower >= 1) || (id === 'collector' && readings.collectorPower >= 1)}>
             <button type="button" className="ruins-drag" aria-label={`移动${parts[id].name}`} {...dragHandlers(id)}
               onClick={(event) => { if (!event.detail) setPlacement(id) }}>
               <Icon /><span>{parts[id].name}</span>
@@ -155,7 +168,10 @@ export function CircuitBoard({ wiring, change, stable, heating = false, heaterOn
       <dl className="ruins-readings">
         <div><dt>电源端电压</dt><dd>{readings.voltage.toFixed(2)} V</dd></div>
         <div><dt>电源支路电流</dt><dd>{readings.current.toFixed(2)} A</dd></div>
-        <div><dt>{heating ? '加热器功率' : '灯功率'}</dt><dd>{(heating ? readings.heaterPower : readings.power).toFixed(2)} W</dd></div>
+        {transport ? <>
+          <div><dt>送料器功率</dt><dd>{readings.feederPower.toFixed(2)} W</dd></div>
+          <div><dt>回收器功率</dt><dd>{readings.collectorPower.toFixed(2)} W</dd></div>
+        </> : <div><dt>{mode === 'heat' ? '加热器功率' : '灯功率'}</dt><dd>{(mode === 'heat' ? readings.heaterPower : readings.power).toFixed(2)} W</dd></div>}
       </dl>
       {wiring.wires.length > 0 && <ul className="ruins-wires" aria-label="已接导线">
         {wiring.wires.map(([a, b], index) => <li key={`${a}-${b}`}>

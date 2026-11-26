@@ -216,6 +216,13 @@
 .ruins-readings dd { margin: 4px 0 0; font-weight: 650; color: #e9cf9e; font-variant-numeric: tabular-nums; }
 .ruins-wires { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 10px 0 0; }
 .ruins-wires li { display: flex; align-items: center; gap: 6px; padding: 2px 5px; border: 1px solid #405961; border-radius: 6px; font-size: 12px; }
+.transport-lane { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; margin-block: 12px; }
+.transport-lane > span { padding: 7px; border: 1px solid #4d6c77; border-radius: 5px; background: #243c47; }
+.transport-track { position: relative; overflow: hidden; height: 24px; border: 2px solid #4d6c77; border-radius: 7px; background: repeating-linear-gradient(90deg, #172731 0 15px, #324a56 15px 17px); }
+.transport-track i { position: absolute; top: 4px; width: 12px; height: 12px; transform: translateX(-50%); border-radius: 3px; background: #ddb67a; }
+.transport-counts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.transport-controls label { display: inline-flex; gap: 5px; align-items: center; }
+.transport-controls select { max-width: 100%; border: 1px solid #526872; border-radius: 4px; padding: 5px; background: #14232e; color: #e3efef; }
 .valley .ruins-wires button { display: grid; place-items: center; min-height: 28px; padding: 3px 6px; }
 
 @media (max-width: 720px) {
