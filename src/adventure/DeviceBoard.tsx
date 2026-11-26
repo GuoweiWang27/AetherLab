@@ -3,136 +3,136 @@ import type { PointerEvent, ReactNode } from 'react'
 import type { DeviceArt } from './apparatusArt'
 import { DevicePicture } from './DevicePicture'
 
-interface Device<Id extends string> {
-  id: Id
-  name: string
-  slot: string
-  art: DeviceArt
-  anchor: readonly [x: number, y: number, width: number]
+interface Position { x: number; y: number }
+export type DeviceLayout<Id extends string> = Partial<Record<Id, Position>>
+
+export function reaches(position: Position | undefined, x: number, y: number) {
+  return !!position && Math.abs(position.x - x) <= 11 && Math.abs(position.y - y) <= 13
 }
 
-export function DeviceBoard<Id extends string>({ devices, installed, onChange, locked, running, captions, children }: {
-  devices: readonly Device<Id>[]
-  installed: readonly Id[]
-  onChange: (ids: Id[]) => void
+export function DeviceBoard<Id extends string>({
+  devices, layout, onChange, locked, running, captions, hint, children,
+}: {
+  devices: readonly { id: Id; name: string; art: DeviceArt; width: number }[]
+  layout: DeviceLayout<Id>
+  onChange: (layout: DeviceLayout<Id>) => void
   locked: boolean
   running: boolean
   captions: readonly [string, string]
+  hint: readonly [string, string]
   children: ReactNode
 }) {
   const gesture = useRef<{ id: Id; pointer: number; x: number; y: number } | null>(null)
-  const stage = useRef<HTMLDivElement>(null)
+  const frame = useRef<HTMLDivElement>(null)
   const [ghost, setGhost] = useState<{ id: Id; x: number; y: number } | null>(null)
   const [selected, setSelected] = useState<Id | null>(null)
-  const [message, setMessage] = useState('')
-  const [hover, setHover] = useState<string | null>(null)
-  function targetAt(x: number, y: number) {
-    const element = document.elementFromPoint(x, y)
-    const slot = element?.closest<HTMLElement>('[data-device-slot]')?.dataset.deviceSlot
-    if (slot) return slot
-    const frame = stage.current
-    if (!element || !frame?.contains(element)) return undefined
-    const { left, width } = frame.getBoundingClientRect()
-    return devices.find(({ anchor: [anchorX] }) => (anchorX < 50) === (x < left + width / 2))?.id
-  }
+  const [cursor, setCursor] = useState<Position>({ x: 50, y: 50 })
+  const [showHint, setShowHint] = useState(false)
+  const [showExample, setShowExample] = useState(false)
 
-  function drop(id: Id, target: string | undefined) {
-    const device = devices.find((part) => part.id === id)!
-    if (target === id && !installed.includes(id)) {
-      onChange([...installed, id])
-      setMessage(`${device.name}已安装。`)
-    } else if (target === 'tray' && installed.includes(id)) {
-      onChange(installed.filter((part) => part !== id))
-      setMessage(`${device.name}已放回部件架。`)
-    } else if (target && target !== 'tray' && target !== id) {
-      setMessage(`把${device.name}放到「${device.slot}」。`)
+  function place(id: Id, position: Position) {
+    const width = devices.find((item) => item.id === id)!.width
+    const placed = {
+      x: Math.max(width / 2, Math.min(100 - width / 2, position.x)),
+      y: Math.max(width * 0.54, Math.min(100 - width * 0.54, position.y)),
     }
-  }
-
-  function start(event: PointerEvent<HTMLButtonElement>, id: Id) {
-    if (locked || event.button !== 0 || gesture.current) return
-    event.currentTarget.setPointerCapture(event.pointerId)
-    gesture.current = { id, pointer: event.pointerId, x: event.clientX, y: event.clientY }
-    setSelected(null)
-    setMessage('')
-  }
-
-  function move(event: PointerEvent<HTMLButtonElement>) {
-    const active = gesture.current
-    if (active?.pointer !== event.pointerId) return
-    if (!ghost && Math.hypot(event.clientX - active.x, event.clientY - active.y) < 4) return
-    setGhost({ id: active.id, x: event.clientX, y: event.clientY })
-    setHover(targetAt(event.clientX, event.clientY) ?? null)
+    onChange({ ...layout, [id]: placed })
   }
 
   function finish(event: PointerEvent<HTMLButtonElement>, commit: boolean) {
     const active = gesture.current
     if (active?.pointer !== event.pointerId) return
-    if (commit && !locked && Math.hypot(event.clientX - active.x, event.clientY - active.y) >= 4) {
-      drop(active.id, targetAt(event.clientX, event.clientY))
-    }
     gesture.current = null
     setGhost(null)
-    setHover(null)
+    if (!commit || locked || Math.hypot(event.clientX - active.x, event.clientY - active.y) < 4) return
+    const target = document.elementFromPoint(event.clientX, event.clientY)
+    if (target?.closest('[data-device-tray]')) {
+      const rest = { ...layout }
+      delete rest[active.id]
+      onChange(rest)
+    } else if (target && frame.current?.contains(target)) {
+      const box = frame.current.getBoundingClientRect()
+      place(active.id, { x: (event.clientX - box.left) * 100 / box.width, y: (event.clientY - box.top) * 100 / box.height })
+    }
   }
 
-  function part(device: Device<Id>) {
-    const fitted = installed.includes(device.id)
+  function part(device: typeof devices[number]) {
+    const placed = !!layout[device.id]
     return (
-      <button type="button" className="device-part" data-grabbed={ghost?.id === device.id || selected === device.id}
-        disabled={locked} aria-label={fitted ? `已安装${device.name}` : `拖动${device.name}`}
-        onPointerDown={(event) => start(event, device.id)} onPointerMove={move}
+      <button type="button" className="device-part" data-grabbed={ghost?.id === device.id}
+        disabled={locked} aria-label={placed ? `移动${device.name}` : `拖动${device.name}`}
+        onPointerDown={(event) => {
+          if (locked || event.button !== 0 || gesture.current) return
+          event.currentTarget.setPointerCapture(event.pointerId)
+          gesture.current = { id: device.id, pointer: event.pointerId, x: event.clientX, y: event.clientY }
+          setSelected(null)
+        }}
+        onPointerMove={(event) => {
+          const active = gesture.current
+          if (active?.pointer === event.pointerId && Math.hypot(event.clientX - active.x, event.clientY - active.y) >= 4) {
+            setGhost({ id: active.id, x: event.clientX, y: event.clientY })
+          }
+        }}
         onPointerUp={(event) => finish(event, true)} onPointerCancel={(event) => finish(event, false)}
         onLostPointerCapture={(event) => finish(event, false)}
         onClick={(event) => {
-          if (!event.detail) {
-            setSelected(device.id)
-            setMessage(`已选中${device.name}，用 Tab 选择插槽或部件架。`)
-          }
+          if (event.detail) return
+          setSelected(device.id)
+          setCursor(layout[device.id] ?? { x: 50, y: 50 })
+          frame.current?.focus()
         }}>
-        <DevicePicture art={device.art} running={fitted && running} />
-        {fitted ? <span className="device-mounted-name">{device.name}</span> : <span>{device.name}</span>}
+        <DevicePicture art={device.art} running={placed && running} />
+        <span className={placed ? 'device-mounted-name' : undefined}>{device.name}</span>
       </button>
     )
   }
 
   const floating = devices.find((device) => device.id === ghost?.id)
   return (
-    <div className="device-board" onKeyDown={(event) => {
-      if (event.key === 'Escape' && selected) {
-        event.preventDefault()
-        event.stopPropagation()
-        setSelected(null)
-        setMessage('')
-      }
-    }}>
-      <div className="device-tray" data-device-slot="tray" data-target={hover === 'tray' && ghost && installed.includes(ghost.id)}>
+    <div className="device-board">
+      <div className="device-tray" data-device-tray>
         <span>部件架</span>
-        {devices.filter(({ id }) => !installed.includes(id)).map((device) => <div key={device.id}>{part(device)}</div>)}
-        {installed.length === devices.length && <small>部件已装齐</small>}
-        {selected && installed.includes(selected) && <button type="button" className="device-return" onClick={(event) => {
-          if (!event.detail) { drop(selected, 'tray'); setSelected(null) }
-        }}>放回部件架</button>}
+        {devices.filter(({ id }) => !layout[id]).map((device) => <div key={device.id}>{part(device)}</div>)}
+        <button type="button" className="device-hint" aria-expanded={showHint} onClick={() => { setShowHint(!showHint); setShowExample(false) }}>提示</button>
       </div>
-      <div ref={stage} className="separator-scope" data-testid="device-stage">
+      {showHint && <div className="apparatus-hint">
+        <p>{hint[0]}</p>
+        <button type="button" aria-expanded={showExample} onClick={() => setShowExample(!showExample)}>安装建议</button>
+        {showExample && <p>{hint[1]}</p>}
+      </div>}
+      <div ref={frame} className="separator-scope" data-testid="device-stage" tabIndex={selected && !locked ? 0 : -1}
+        aria-label="设备画框。方向键移动，回车放置，Delete 放回部件架，Escape 取消"
+        onKeyDown={(event) => {
+          if (event.target !== event.currentTarget || !selected || locked) return
+          const { key } = event
+          if (key.startsWith('Arrow')) {
+            const x = cursor.x + (key === 'ArrowLeft' ? -5 : key === 'ArrowRight' ? 5 : 0)
+            const y = cursor.y + (key === 'ArrowUp' ? -5 : key === 'ArrowDown' ? 5 : 0)
+            setCursor({ x: Math.max(0, Math.min(100, x)), y: Math.max(0, Math.min(100, y)) })
+          } else if (key === 'Enter' || key === ' ') {
+            place(selected, cursor)
+            setSelected(null)
+          } else if (key === 'Delete') {
+            const rest = { ...layout }
+            delete rest[selected]
+            onChange(rest)
+            setSelected(null)
+          } else if (key === 'Escape') {
+            setSelected(null)
+          } else return
+          event.preventDefault()
+          event.stopPropagation()
+        }}>
         {children}
         <div className="apparatus-captions" aria-hidden="true"><span>{captions[0]}</span><span>{captions[1]}</span></div>
         {devices.map((device) => {
-          const [x, y, width] = device.anchor
-          return (
-            <div key={device.id} className="device-slot" data-device-slot={device.id}
-              data-target={hover === device.id && ghost?.id === device.id}
-              data-invalid={hover === device.id && ghost?.id !== device.id}
-              style={{ left: `${x}%`, top: `${y}%`, width: `${width}%` }}>
-              {installed.includes(device.id) ? part(device) : <button type="button" className="device-empty" disabled={locked}
-                aria-label={device.slot} aria-keyshortcuts="Enter Space" onClick={(event) => {
-                  if (selected && !event.detail) { drop(selected, device.id); setSelected(null) }
-                }}><DevicePicture art={device.art} /><span>放置{device.name}</span></button>}
-            </div>
-          )
+          const position = layout[device.id]
+          return position && <div key={device.id} className="device-slot" data-placed-device={device.id}
+            style={{ left: `${position.x}%`, top: `${position.y}%`, width: `${device.width}%` }}>{part(device)}</div>
         })}
+        {selected && !locked && <span aria-hidden="true" className="device-cursor" style={{ left: `${cursor.x}%`, top: `${cursor.y}%` }}>+</span>}
       </div>
-      <p className="device-message" role="status">{message}</p>
+      {selected && !locked && <p className="device-message" role="status">用方向键移动十字光标，按回车放置。</p>}
       {ghost && floating && <div aria-hidden="true" className="device-ghost" style={{ left: ghost.x, top: ghost.y }}><DevicePicture art={floating.art} /></div>}
     </div>
   )

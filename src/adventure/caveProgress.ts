@@ -14,7 +14,7 @@ export type CaveStage = typeof caveStages[number]
 export const caveObjectives: Record<CaveStage, { title: string; hint: string; target: CavePlace | null }> = {
   ore: { title: '找到洞里的第一处铜矿', hint: '沿石阶向右走，观察带青绿色斑纹的岩壁。', target: 'ore' },
   coal: { title: '收集熔炼用的煤', hint: '经过矿柱后，在黑色煤层取一份燃料。', target: 'coal' },
-  smelt: { title: '把铜矿加工成铜件', hint: '去旧熔炼台，拖放炉体和铸模，等铜件冷却成形。', target: 'forge' },
+  smelt: { title: '把分拣出的原生铜铸成铜件', hint: '去旧熔炼台，配置设备并观察铜的相变。', target: 'forge' },
   repair: { title: '用铜件修复轨道拉杆', hint: '把冷却好的铜件带给矿车轨道旁的机构。', target: 'gate' },
   done: { title: '铜矿洞穴已完成', hint: '拉杆已修好，通向遗迹的矿车轨道已开放。', target: null },
 }

@@ -1,5 +1,6 @@
 import { MaterialId as M } from '../engine/materials'
 import type { World } from '../engine/world'
+import { copperMeltingPoint } from './smelting'
 
 export type Apparatus = 'separator' | 'smelter'
 export type DeviceArt = 'heater' | 'condenser' | 'furnace' | 'mold'
@@ -53,7 +54,8 @@ export function paintDevice(context: CanvasRenderingContext2D, device: DeviceArt
   }
 }
 
-export function createApparatusRenderer(canvas: HTMLCanvasElement, world: World, apparatus: Apparatus, connected: boolean) {
+export function createApparatusRenderer(canvas: HTMLCanvasElement, world: World, apparatus: Apparatus,
+  connected: boolean, condenser?: { x: number; y: number }) {
   const context = canvas.getContext('2d')
   if (!context) return () => {}
   const separator = apparatus === 'separator'
@@ -68,10 +70,12 @@ export function createApparatusRenderer(canvas: HTMLCanvasElement, world: World,
       shape(context, 'M161 80h42m-130 86v39q0 9 12 9m194-36h14m-14 13h14m-14 13h14', '#799ca5')
       shape(context, 'M320 140h236l-13 69q-3 13-16 13H349q-13 0-16-13Z', edge, 2, '#16394e8c')
       shape(context, 'M317 140h242m-221 16 10 47m168-41h21m-21 15h19m-19 15h16', '#779aa9')
-      context.setLineDash(connected ? [] : [5, 7])
-      shape(context, 'M182 79V60q0-12 12-12h149q15 0 15 16v39m157 1v35', connected ? blue : '#547681', connected ? 4 : 2)
-      context.setLineDash([])
-      if (connected) shape(context, 'M260 42l7 6-7 6m20-12 7 6-7 6', blue, 1.5)
+      if (connected && condenser) {
+        const x = condenser.x * 6
+        const y = condenser.y * 2.7
+        shape(context, `M182 79V60q0-12 12-12H${x - 96}q15 0 15 15V${y}h3`, blue, 4)
+        shape(context, 'M260 42l7 6-7 6m20-12 7 6-7 6', blue, 1.5)
+      }
     } else {
       shape(context, 'M60 165h204l-12 49H72Zm280 0h204l-12 49H352Z', edge, 2, '#253b4780')
       shape(context, 'M67 203h189m91 0h189M91 214v16m140-16v16m140-16v16m140-16v16', '#869096', 1.5)
@@ -90,7 +94,7 @@ export function createApparatusRenderer(canvas: HTMLCanvasElement, world: World,
       else if (material === M.Water) context.fillStyle = '#7ecaf0'
       else if (material === M.Steam) context.fillStyle = '#aadcdf93'
       else if (material === M.Salt) context.fillStyle = '#efe0ef'
-      else if (material === M.Copper) context.fillStyle = world.temperatures[index]! > 48 ? '#ffa56e' : '#d09b75'
+      else if (material === M.Copper) context.fillStyle = world.temperatures[index]! >= copperMeltingPoint ? '#ffb16f' : '#d09b75'
       else context.fillStyle = world.temperatures[index]! > 500 ? '#f09a6d' : '#9fa6a0'
       context.fillRect(x * scaleX, top + y * scaleY, scaleX + 0.2, scaleY + 0.2)
     }

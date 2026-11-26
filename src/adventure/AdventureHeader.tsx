@@ -23,7 +23,7 @@ export function DiscoveryBook({ foundSalt, foundCopper, close }: { foundSalt: bo
       <header><div><span className="valley-kicker">探索记录</span><h2 id="journal-title">发现图鉴</h2></div><form method="dialog"><button className="valley-icon" aria-label="关闭发现图鉴"><X /></button></form></header>
       {foundSalt ? <div className="journal-entry"><Droplet /><div><h3>盐水分离</h3><p>加热让水化为蒸汽，盐留在加热槽。冷凝器把蒸汽转回淡水。</p><p>已发现材料 · 淡水、盐</p></div></div> :
         <div className="journal-entry"><LockKeyhole /><div><h3>尚未发现可记录的流程</h3><p>完成盐水分离实验，图鉴会记下你的第一项发现。</p></div></div>}
-      {foundCopper && <div className="journal-entry"><Pickaxe /><div><h3>铜矿冶炼</h3><p>在熔炼台加热矿样，再把模型中的铜转入铸模冷却。</p><p>已发现材料 · 铜矿、煤、铜件</p></div></div>}
+      {foundCopper && <div className="journal-entry"><Pickaxe /><div><h3>铜件铸造</h3><p>原生铜是天然存在的金属铜。从矿样中分拣后，熔化金属铜，将铜液注入铸模并冷却凝固。</p><p>已发现材料 · 原生铜、煤、铜件</p></div></div>}
     </dialog>
   )
 }

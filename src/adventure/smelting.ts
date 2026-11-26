@@ -4,7 +4,7 @@ import { World } from '../engine/world'
 export const oreCount = 20
 export const castingGoal = 16
 const stepTemperature = 90
-const refiningTemperature = 780
+export const copperMeltingPoint = 1084.62
 const coolingTemperature = 48
 const oreY = 36
 const moldY = 36
@@ -17,7 +17,7 @@ export function buildSmelter() {
   for (const x of [9, 39, 57, 87]) world.stroke({ x, y: 18 }, { x, y: 39 }, 1, M.Glass)
   world.stroke({ x: 10, y: 39 }, { x: 38, y: 39 }, 1, M.Stone)
   world.stroke({ x: 58, y: 39 }, { x: 86, y: 39 }, 1, M.Glass)
-  for (let i = 0; i < oreCount; i++) world.stroke({ x: oreX + i, y: oreY }, { x: oreX + i, y: oreY }, 0, M.Stone)
+  for (let i = 0; i < oreCount; i++) world.set(oreX + i, oreY, M.Copper)
   // Bed and ore are supported by the base, with no space below the sample.
   world.stroke({ x: 10, y: 37 }, { x: 38, y: 37 }, 0, M.Wall)
   world.stroke({ x: 58, y: 37 }, { x: 86, y: 37 }, 0, M.Wall)
@@ -28,10 +28,10 @@ export function stepSmelter(world: World, furnace: boolean, mold: boolean) {
   for (let i = 0; i < oreCount; i++) {
     const source = oreX + i
     const target = moldX + i
-    if (world.read(source, oreY) === M.Stone && furnace) {
+    if (world.read(source, oreY) === M.Copper && furnace) {
       const heat = world.readTemperature(source, oreY)!
       world.setTemperature(source, oreY, heat + stepTemperature)
-      if (heat >= refiningTemperature && mold && world.read(target, moldY) === M.Air) {
+      if (heat >= copperMeltingPoint && mold && world.read(target, moldY) === M.Air) {
         world.placeCell(target, moldY, { material: M.Copper, temperature: heat, lifetime: 0, salt: 0 })
         world.set(source, oreY, M.Air)
       }

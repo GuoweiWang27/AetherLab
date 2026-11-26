@@ -12,7 +12,7 @@ const discoveries: Record<CaveStage, string> = {
   ore: '',
   coal: '采到一份铜矿。集齐燃料后就能试试旧熔炼台。',
   smelt: '煤和铜矿都已备齐，往前找到旧熔炼台。',
-  repair: '铜件已冷却，冶炼流程已记入图鉴。',
+  repair: '铜件已冷却，铸造流程已记入图鉴。',
   done: '铜件装进拉杆后，挡住矿车轨道的闸门打开了。',
 }
 
@@ -89,7 +89,7 @@ export function Cave({ save, onSave, onLab }: {
       {ending && (
         <dialog ref={endingDialog} className="valley-dialog" aria-labelledby="tracks-title" onClose={() => setEnding(false)}>
           <header><div><span className="valley-kicker">矿车轨道</span><h2 id="tracks-title">铜矿洞穴已完成</h2></div><Check /></header>
-          <p>你用从矿石里炼出的铜件修好了轨道拉杆。轨道尽头通往一处遗迹。</p>
+          <p>你用铸好的铜件修好了轨道拉杆。轨道尽头通往一处遗迹。</p>
           <form method="dialog" className="valley-dialog-actions"><button className="valley-primary">返回洞穴</button></form>
         </dialog>
       )}
