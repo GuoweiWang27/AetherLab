@@ -223,6 +223,15 @@
 .transport-counts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .transport-controls label { display: inline-flex; gap: 5px; align-items: center; }
 .transport-controls select { max-width: 100%; border: 1px solid #526872; border-radius: 4px; padding: 5px; background: #14232e; color: #e3efef; }
+.water-diagram { position: relative; aspect-ratio: 600 / 270; }
+.water-diagram canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.water-tank { position: absolute; top: 36%; left: 5%; width: 17%; height: 49%; border: 2px solid #7597a6; border-radius: 3px 3px 8px 8px; overflow: hidden; background: #223a47; }
+.water-tank[data-tank="target"] { left: 78%; }
+.water-tank[data-sensed="true"] { border-color: #f0c684; }
+.water-tank span { position: absolute; bottom: 0; left: 0; width: 100%; background: #367c9c; border-top: 2px solid #85d7e6; }
+.water-tank b { position: absolute; inset: 0; display: grid; place-items: center; font-size: clamp(10px, 2vw, 15px); color: #f0f7f7; }
+.valley .water-diagram .water-port { position: absolute; z-index: 2; width: 24px; min-height: 24px; padding: 0; transform: translate(-50%, -50%); border-radius: 50%; border-color: #80a9b2; color: #cef5e8; }
+.valley .water-diagram .water-port[aria-pressed="true"] { background: #a7ebd1; color: #10202a; }
 .valley .ruins-wires button { display: grid; place-items: center; min-height: 28px; padding: 3px 6px; }
 
 @media (max-width: 720px) {

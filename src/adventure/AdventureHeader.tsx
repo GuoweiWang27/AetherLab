@@ -14,8 +14,8 @@ export function AdventureHeader({ onBook, onLab }: { onBook: () => void; onLab: 
   )
 }
 
-export function DiscoveryBook({ foundSalt, foundCopper, foundCircuit = false, foundTransport = false, close }: {
-  foundSalt: boolean; foundCopper: boolean; foundCircuit?: boolean; foundTransport?: boolean; close: () => void
+export function DiscoveryBook({ foundSalt, foundCopper, foundCircuit = false, foundTransport = false, foundWater = false, close }: {
+  foundSalt: boolean; foundCopper: boolean; foundCircuit?: boolean; foundTransport?: boolean; foundWater?: boolean; close: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => { dialog.current?.showModal() }, [])
@@ -28,6 +28,7 @@ export function DiscoveryBook({ foundSalt, foundCopper, foundCircuit = false, fo
       {foundCopper && <div className="journal-entry"><Pickaxe /><div><h3>铜件铸造</h3><p>原生铜是天然存在的金属铜。从矿样中分拣后，熔化金属铜，将铜液注入铸模并冷却凝固。</p><p>已发现材料 · 原生铜、煤、铜件</p></div></div>}
       {foundCircuit && <div className="journal-entry"><Lightbulb /><div><h3>闭合直流回路</h3><p>闭合开关使电流流经检修灯，灯将电能转化为光和热。</p></div></div>}
       {foundTransport && <div className="journal-entry"><Lightbulb /><div><h3>定量送料控制</h3><p>反馈信号的测量位置会影响动作时机。回收计数落后于送料计数，停机时输送带上可能仍有样品。</p></div></div>}
+      {foundWater && <div className="journal-entry"><Droplet /><div><h3>液位反馈控制</h3><p>液位探头检测目标水箱，达到设定值时断开水泵支路。</p></div></div>}
     </dialog>
   )
 }

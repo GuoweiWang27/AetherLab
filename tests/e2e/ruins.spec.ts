@@ -109,6 +109,53 @@ test('restores lighting, regulates temperature, completes transport offline and 
   expect(await page.evaluate(() => localStorage.getItem('aetherlab.ruins.v1'))).toBeNull()
 })
 
+test('runs the automatic water supply offline and stops at 18 liters', async ({ context, page }) => {
+  await context.setOffline(true)
+  await page.addInitScript(() => {
+    localStorage.setItem('aetherlab.valley.v1', JSON.stringify({ stage: 'complete', x: 499 }))
+    localStorage.setItem('aetherlab.cave.v1', JSON.stringify({ active: true, stage: 'done', x: 510 }))
+    localStorage.setItem('aetherlab.ruins.v1', JSON.stringify({
+      active: true, x: 151, opened: true, regulated: true, sorted: true,
+      wiring: { layout: {}, wires: [], closed: false, trip: null },
+    }))
+  })
+  const url = new URL('../../AetherLab.html', import.meta.url)
+  url.hash = 'explore'
+  await page.goto(url.href)
+  await page.getByRole('button', { name: /打开供水台/ }).click()
+  for (const [part, direction] of [['水泵', 'ArrowLeft'], ['阀门', 'ArrowRight']]) {
+    await button(page, `拖动${part}`).press('Space')
+    for (let step = 0; step < 3; step++) await page.keyboard.press(direction!)
+    await page.keyboard.press('Enter')
+  }
+  async function connect(from: string, to: string) {
+    await button(page, from).click()
+    await button(page, to).click()
+  }
+  await connect('储水箱出口', '水泵入口')
+  await connect('水泵出口', '阀门入口')
+  await connect('阀门出口', '目标水箱入口')
+  for (const name of ['电池', '开关', '水泵电机']) {
+    await button(page, name).press('Enter')
+    await button(page, `放置${name}`).press('Enter')
+  }
+  await connect('电池正极', '开关左端')
+  await connect('开关右端', '水泵电机左端')
+  await connect('水泵电机右端', '电池负极')
+  await page.getByLabel('液位探头').selectOption('target')
+  await button(page, '合上开关').click()
+  await button(page, '启动供水').click()
+  await expect(page.getByText('阀门关闭，水流为零。')).toBeVisible()
+  await expect(page.getByTestId('water-target')).toHaveText('0.0 L')
+  await button(page, '打开阀门').click()
+  await expect(page.getByText('液位达到设定值，水泵已自动停机。')).toBeVisible()
+  await expect(page.getByTestId('water-target')).toHaveText('18.0 L')
+  await expect(page.getByText('36.0 L', { exact: true })).toBeVisible()
+  await expect(page.getByText('0.00 W', { exact: true })).toBeVisible()
+  await button(page, '记录供水结果').click()
+  await expect(page.getByRole('heading', { name: '自动供水已完成' })).toBeVisible()
+})
+
 test.describe('touch circuit board', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
 

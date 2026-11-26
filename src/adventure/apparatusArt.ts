@@ -3,7 +3,7 @@ import type { World } from '../engine/world'
 import { copperMeltingPoint } from './smelting'
 
 export type Apparatus = 'separator' | 'smelter'
-export type DeviceArt = 'heater' | 'condenser' | 'furnace' | 'mold'
+export type DeviceArt = 'heater' | 'condenser' | 'furnace' | 'mold' | 'pump' | 'valve'
 export const apparatusSize = { width: 600, height: 270 } as const
 
 const outline = '#9db4be'
@@ -46,6 +46,14 @@ export function paintDevice(context: CanvasRenderingContext2D, device: DeviceArt
     shape(context, 'M27 29h98M27 56h98M34 36h10m64 0h10m-89 12h15m64 0h15', '#856e5c')
     shape(context, 'M46 55V39q0-9 9-9h40q9 0 9 9v16Z', '#ba885d', 2, running ? '#743f37' : '#17252d')
     shape(context, 'M60 50q-9-8 2-15-1 7 4 5l8-10q7 9 7 15l8-7q5 8 0 12', running ? '#ffbe7e' : '#90735c', 2.5)
+  } else if (device === 'pump') {
+    shape(context, 'M4 40h40m62 0h40', blue, 5)
+    shape(context, 'M75 11a29 29 0 1 1 0 58a29 29 0 1 1 0-58Z', outline, 2, '#263c48')
+    shape(context, 'M60 31l27 9-27 9Z', blue, 2, running ? blue : '#305b60')
+  } else if (device === 'valve') {
+    shape(context, 'M4 40h40m62 0h40', blue, 5)
+    shape(context, 'M44 23l62 34V23L44 57Z', outline, 2, '#263c48')
+    shape(context, 'M75 40V13m-19 0h38', brass, 3)
   } else {
     shape(context, 'M21 26h102l17 15-18 17H29L11 41Z', edge, 2, '#30444e')
     shape(context, 'M23 28h95l12 11-14 12H34L20 39Z', outline, 2, '#192c35')

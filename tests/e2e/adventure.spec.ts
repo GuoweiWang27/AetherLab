@@ -35,8 +35,18 @@ test('jumps, completes the river valley story offline and resets on reload', asy
   await button(page, '探索模式').click()
   await expect(page.getByRole('img', { name: '河谷地图' })).toBeVisible()
   const map = page.getByRole('img', { name: '河谷地图' })
+  await map.click()
+  await map.evaluate((canvas) => {
+    const observer = new MutationObserver(() => {
+      if (canvas.getAttribute('data-airborne') === 'true') {
+        canvas.setAttribute('data-tested-jump', 'true')
+        observer.disconnect()
+      }
+    })
+    observer.observe(canvas, { attributes: true, attributeFilter: ['data-airborne'] })
+  })
   await page.keyboard.press('Space')
-  await expect(map).toHaveAttribute('data-airborne', 'true')
+  await expect(map).toHaveAttribute('data-tested-jump', 'true')
   await expect(map).toHaveAttribute('data-airborne', 'false')
   await button(page, '发现图鉴').click()
   await expect(page.getByText('尚未发现可记录的流程')).toBeVisible()
