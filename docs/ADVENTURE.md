@@ -25,4 +25,10 @@
 
 蒸馏模型按格表现汽化、盐析和冷凝，受热和冷却阈值为游戏参数。源材料、相变、产物、关键量和模型简化应在每个新增实验发布前逐项核对，并用游戏测试检查其前置条件和产物。参考 [英国皇家化学会的蒸馏教学](https://edu.rsc.org/separating-mixtures/simple-distillation-practical-videos-14-16-years/4018538.article)、[NIST 温标报告](https://nvlpubs.nist.gov/nistpubs/TechnicalNotes/NIST.TN.2273.pdf)和 [美国环保署的铜加工流程](https://www.epa.gov/radiation/tenorm-copper-mining-and-production-wastes)。
 
+## 遗迹 · 检修照明
+
+修好矿车轨道后，在闸门旁再次按 E 进入遗迹。到接线台按 E 打开电路板。可拖动元件，也可先选元件再点画板。依次选择两个端子接线。在导线列表可以拆线。图中相交的线只有共用端子时才相连。
+
+合上开关后观察电压、电流和功率。过流保护触发时，先纠正接线，再点「复位保护」。照明稳定后关闭接线台，走到检修门旁按 E。遗迹会保存布线、保护状态和门的进度。原理提示和接线建议可分别展开。[电学模型](ELECTRICAL_DESIGN.md)
+
 洞穴的位置、当前区域和任务节点单独保存。矿车闸门是本章终点，深处遗迹与电力装置留待后续阶段。[路线图](ROADMAP.md)
