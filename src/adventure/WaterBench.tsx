@@ -38,6 +38,12 @@ export function WaterBench({ wiring, change, completed, record }: {
   const route = completeRoute(pipes)
   const power = useMemo(() => measure(wiring).pumpPower, [wiring])
   const cutoff = atThreshold(water, sensor, threshold)
+  const directPipe = pipes.some(([from, to]) => from === 'source-out' && to === 'target-in')
+  const startIssue = directPipe ? '水箱直连绕过了水泵和阀门，无法启动供水。'
+    : !layout.pump || !layout.valve ? '请先在画框中放置水泵和阀门。'
+      : !route ? '管路需经过水泵和阀门，才能从储水箱送到目标水箱。'
+        : !valveOpen ? '阀门关闭，水流为零。'
+          : power < 1 ? '水泵电机功率不足，请检查电路和开关。' : ''
   const flowing = running && route && valveOpen && power >= 1 && !cutoff
   const positions = useMemo(() => {
     const result: Partial<Record<Port, { x: number; y: number }>> = {
@@ -79,6 +85,7 @@ export function WaterBench({ wiring, change, completed, record }: {
     let previous = performance.now()
     let frame = 0
     function tick(now: number) {
+      if (startIssue) { setRunning(false); return }
       const steps = clock.advance(now - previous, 1)
       previous = now
       let next = waterRef.current
@@ -94,7 +101,7 @@ export function WaterBench({ wiring, change, completed, record }: {
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [power, route, running, sensor, threshold, valveOpen])
+  }, [power, route, running, sensor, startIssue, threshold, valveOpen])
 
   function connect(port: Port) {
     if (!selected || selected === port) { setSelected(selected === port ? null : port); setMessage(''); return }
@@ -139,14 +146,17 @@ export function WaterBench({ wiring, change, completed, record }: {
         {[120, 150, 180, 210, 240].map((value) => <option key={value} value={value}>{liters(value)} L</option>)}
       </select></label>
       <button type="button" disabled={!running && (cutoff || water.target >= capacity || water.source === 0)}
-        onClick={() => setRunning(!running)}>{running ? '暂停供水' : '启动供水'}</button>
+        onClick={() => {
+          setMessage('')
+          if (running) setRunning(false)
+          else if (!startIssue) setRunning(true)
+        }}>{running ? '暂停供水' : '启动供水'}</button>
       <button type="button" onClick={() => { setRunning(false); setAutomaticStop(false); waterRef.current = initialWater; setWater(initialWater) }}>重置水量</button>
       <button type="button" disabled={completed || running || !route || !automaticStop || !cutoff || water.target !== targetWater}
         onClick={record}>记录供水结果</button>
     </div>
     <p role="status">{message || (automaticStop ? '液位达到设定值，水泵已自动停机。' : cutoff ? '探头读数已达到设定值，控制器禁止启动。'
-      : power < 1 ? '水泵电机功率不足。' : !route ? '水路尚未贯通。' : !valveOpen ? '阀门关闭，水流为零。'
-        : flowing ? '正在供水 · 6.0 L/s' : '供水待机。')}</p>
+      : startIssue || (flowing ? '正在供水 · 6.0 L/s' : '供水待机。'))}</p>
     <dl className="ruins-readings">
       <div><dt>储水箱</dt><dd>{liters(water.source)} L</dd></div>
       <div><dt>目标水箱</dt><dd data-testid="water-target">{liters(water.target)} L</dd></div>
