@@ -1,7 +1,7 @@
 import { PackageCheck, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { apparatusSize, createApparatusRenderer } from './apparatusArt'
-import { DeviceBoard, reaches } from './DeviceBoard'
+import { DeviceBoard } from './DeviceBoard'
 import type { DeviceLayout } from './DeviceBoard'
 import { buildSmelter, castingGoal, oreCount, smelterOutput, stepSmelter } from './smelting'
 
@@ -20,8 +20,12 @@ export function SmelterDialog({ close, collect }: { close: () => void; collect: 
   const [running, setRunning] = useState(false)
   const [output, setOutput] = useState(() => smelterOutput(world))
   const [started, setStarted] = useState(false)
-  const furnace = reaches(layout.furnace, 26.5, 46)
-  const mold = reaches(layout.mold, 73.7, 84.4)
+  const furnace = !!layout.furnace &&
+    layout.furnace.x >= 12 && layout.furnace.x <= 42 &&
+    layout.furnace.y >= 33 && layout.furnace.y <= 90
+  const mold = !!layout.mold &&
+    layout.mold.x >= 58 && layout.mold.x <= 88 &&
+    layout.mold.y >= 50 && layout.mold.y <= 92
 
   useEffect(() => { dialog.current?.showModal() }, [])
 
