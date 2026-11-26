@@ -113,13 +113,13 @@ export function WaterBench({ wiring, change, completed, record }: {
   }
 
   return <>
-    <p>独立配置水泵供电、输水路径和液位反馈。目标是让目标水箱在 {liters(targetWater)} L 时自动停泵。</p>
+    <p>拖动水泵和阀门，或点部件后点画框空白处放置。目标水箱到 {liters(targetWater)} L 时自动停泵。</p>
     <DeviceBoard devices={devices} layout={layout} onChange={(next) => {
       setLayout(next)
       setSelected(null)
       setPipes((current) => current.filter((pipe) => pipe.every((port) =>
         !port.startsWith('pump-') || !!next.pump) && pipe.every((port) => !port.startsWith('valve-') || !!next.valve)))
-    }} locked={running} running={flowing} captions={['储水箱', '目标水箱']}
+    }} locked={running} running={flowing} clickToPlace captions={['储水箱', '目标水箱']}
       hint={['水泵需要电力，水还需要一条经过设备的通路。液位传感器应读到你想控制的那只水箱。',
         '用管道依次连接储水箱出口、水泵、阀门和目标水箱入口，打开阀门。将传感器设在目标水箱，再给水泵电机接线。']}>
       <div className="water-diagram">

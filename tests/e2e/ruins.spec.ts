@@ -129,11 +129,15 @@ test('runs the automatic water supply offline and stops at 18 liters', async ({ 
   await expect(page.getByText('水箱直连绕过了水泵和阀门，无法启动供水。')).toBeVisible()
   await expect(button(page, '暂停供水')).toHaveCount(0)
   await expect(button(page, '拖动水泵')).toBeEnabled()
-  for (const [part, direction] of [['水泵', 'ArrowLeft'], ['阀门', 'ArrowRight']]) {
-    await button(page, `拖动${part}`).press('Space')
-    for (let step = 0; step < 3; step++) await page.keyboard.press(direction!)
-    await page.keyboard.press('Enter')
-  }
+  await button(page, '拖动水泵').click()
+  await expect(page.getByText('已选水泵，点画框空白处放置。')).toBeVisible()
+  const stage = page.getByTestId('device-stage')
+  const box = (await stage.boundingBox())!
+  await stage.click({ position: { x: box.width * 0.35, y: box.height * 0.5 } })
+  await expect(button(page, '移动水泵')).toBeVisible()
+  await button(page, '拖动阀门').press('Space')
+  for (let step = 0; step < 3; step++) await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
   async function connect(from: string, to: string) {
     await button(page, from).click()
     await button(page, to).click()

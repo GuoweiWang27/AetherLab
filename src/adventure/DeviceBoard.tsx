@@ -11,7 +11,7 @@ export function reaches(position: Position | undefined, x: number, y: number) {
 }
 
 export function DeviceBoard<Id extends string>({
-  devices, layout, onChange, locked, running, captions, hint, children,
+  devices, layout, onChange, locked, running, captions, hint, children, clickToPlace = false,
 }: {
   devices: readonly { id: Id; name: string; art: DeviceArt; width: number }[]
   layout: DeviceLayout<Id>
@@ -21,11 +21,13 @@ export function DeviceBoard<Id extends string>({
   captions: readonly [string, string]
   hint: readonly [string, string]
   children: ReactNode
+  clickToPlace?: boolean
 }) {
   const gesture = useRef<{ id: Id; pointer: number; x: number; y: number } | null>(null)
   const frame = useRef<HTMLDivElement>(null)
   const [ghost, setGhost] = useState<{ id: Id; x: number; y: number } | null>(null)
   const [selected, setSelected] = useState<Id | null>(null)
+  const [pickedByPointer, setPickedByPointer] = useState(false)
   const [cursor, setCursor] = useState<Position>({ x: 50, y: 50 })
   const [showHint, setShowHint] = useState(false)
   const [showExample, setShowExample] = useState(false)
@@ -39,28 +41,44 @@ export function DeviceBoard<Id extends string>({
     onChange({ ...layout, [id]: placed })
   }
 
+  function selectPart(id: Id, pointer: boolean) {
+    setSelected(id)
+    setPickedByPointer(pointer)
+    setCursor(layout[id] ?? { x: 50, y: 50 })
+    frame.current?.focus({ preventScroll: true })
+  }
+
+  function placeAtPointer(id: Id, x: number, y: number) {
+    const box = frame.current!.getBoundingClientRect()
+    place(id, { x: (x - box.left) * 100 / box.width, y: (y - box.top) * 100 / box.height })
+  }
+
   function finish(event: PointerEvent<HTMLButtonElement>, commit: boolean) {
     const active = gesture.current
     if (active?.pointer !== event.pointerId) return
     gesture.current = null
     setGhost(null)
-    if (!commit || locked || Math.hypot(event.clientX - active.x, event.clientY - active.y) < 4) return
+    if (!commit || locked) return
+    if (Math.hypot(event.clientX - active.x, event.clientY - active.y) < 4) {
+      if (clickToPlace) selectPart(active.id, true)
+      return
+    }
     const target = document.elementFromPoint(event.clientX, event.clientY)
     if (target?.closest('[data-device-tray]')) {
       const rest = { ...layout }
       delete rest[active.id]
       onChange(rest)
     } else if (target && frame.current?.contains(target)) {
-      const box = frame.current.getBoundingClientRect()
-      place(active.id, { x: (event.clientX - box.left) * 100 / box.width, y: (event.clientY - box.top) * 100 / box.height })
+      placeAtPointer(active.id, event.clientX, event.clientY)
     }
   }
 
   function part(device: typeof devices[number]) {
     const placed = !!layout[device.id]
     return (
-      <button type="button" className="device-part" data-grabbed={ghost?.id === device.id}
+      <button type="button" className="device-part" data-grabbed={ghost?.id === device.id || (clickToPlace && selected === device.id)}
         disabled={locked} aria-label={placed ? `移动${device.name}` : `拖动${device.name}`}
+        aria-pressed={clickToPlace ? selected === device.id : undefined}
         onPointerDown={(event) => {
           if (locked || event.button !== 0 || gesture.current) return
           event.currentTarget.setPointerCapture(event.pointerId)
@@ -77,9 +95,7 @@ export function DeviceBoard<Id extends string>({
         onLostPointerCapture={(event) => finish(event, false)}
         onClick={(event) => {
           if (event.detail) return
-          setSelected(device.id)
-          setCursor(layout[device.id] ?? { x: 50, y: 50 })
-          frame.current?.focus()
+          selectPart(device.id, false)
         }}>
         <DevicePicture art={device.art} running={placed && running} />
         <span className={placed ? 'device-mounted-name' : undefined}>{device.name}</span>
@@ -102,6 +118,12 @@ export function DeviceBoard<Id extends string>({
       </div>}
       <div ref={frame} className="separator-scope" data-testid="device-stage" tabIndex={selected && !locked ? 0 : -1}
         aria-label="设备画框。方向键移动，回车放置，Delete 放回部件架，Escape 取消"
+        onClick={(event) => {
+          if (!clickToPlace || !pickedByPointer || !selected || locked ||
+            (event.target instanceof Element && event.target.closest('button'))) return
+          placeAtPointer(selected, event.clientX, event.clientY)
+          setSelected(null)
+        }}
         onKeyDown={(event) => {
           if (event.target !== event.currentTarget || !selected || locked) return
           const { key } = event
@@ -130,9 +152,11 @@ export function DeviceBoard<Id extends string>({
           return position && <div key={device.id} className="device-slot" data-placed-device={device.id}
             style={{ left: `${position.x}%`, top: `${position.y}%`, width: `${device.width}%` }}>{part(device)}</div>
         })}
-        {selected && !locked && <span aria-hidden="true" className="device-cursor" style={{ left: `${cursor.x}%`, top: `${cursor.y}%` }}>+</span>}
+        {selected && !locked && !pickedByPointer && <span aria-hidden="true" className="device-cursor" style={{ left: `${cursor.x}%`, top: `${cursor.y}%` }}>+</span>}
       </div>
-      {selected && !locked && <p className="device-message" role="status">用方向键移动十字光标，按回车放置。</p>}
+      {selected && !locked && <p className="device-message" role="status">
+        {pickedByPointer ? `已选${devices.find(({ id }) => id === selected)?.name}，点画框空白处放置。` : '用方向键移动十字光标，按回车放置。'}
+      </p>}
       {ghost && floating && <div aria-hidden="true" className="device-ghost" style={{ left: ghost.x, top: ghost.y }}><DevicePicture art={floating.art} /></div>}
     </div>
   )
