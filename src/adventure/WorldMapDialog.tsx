@@ -28,36 +28,30 @@ export function WorldMapDialog({ current, summary, onTravel, onReset, close }: {
     ['valley', 'cave', branchColors.physics],
     ['cave', 'ruins', branchColors.physics],
     ['ruins', 'core', branchColors.physics],
+    ['core', 'foundry', branchColors.physics],
+    ['valley', 'wetland', branchColors.chemistry],
+    ['wetland', 'greenhouse', branchColors.chemistry],
+    ['greenhouse', 'titration', branchColors.chemistry],
   ]
 
   return (
     <dialog ref={dialog} className="valley-dialog world-map-dialog" aria-labelledby="region-map-title" onClose={close}>
       <header>
         <div>
-          <span className="valley-kicker">以太河谷探索大地图 · 三线架构</span>
+          <span className="valley-kicker">以太河谷探索大地图 · 三线全开放</span>
           <h2 id="region-map-title">区域地图</h2>
         </div>
         <form method="dialog"><button className="valley-icon" aria-label="关闭区域地图"><X /></button></form>
       </header>
 
       <div className="world-map-legend">
-        <span><i style={{ background: branchColors.math }} /> 主线 M · 数学与逻辑（已开放）</span>
-        <span><i style={{ background: branchColors.physics }} /> 主线 P · 物理与工程（已开放）</span>
-        <span><i style={{ background: branchColors.chemistry }} /> 主线 C · 化学与物质（后续开放）</span>
+        <span><i style={{ background: branchColors.math }} /> 主线 M · 数学与逻辑</span>
+        <span><i style={{ background: branchColors.physics }} /> 主线 P · 物理与工程</span>
+        <span><i style={{ background: branchColors.chemistry }} /> 主线 C · 化学与物质</span>
       </div>
 
       <div className="world-map-canvas">
-        <svg viewBox="0 0 670 250" role="img" aria-label="三线探索拓扑地图">
-          {/* Planned Chemistry branch preview */}
-          <path d="M 90 140 C 140 205, 190 212, 245 212 L 410 212" fill="none" stroke="#365c4a" strokeWidth="2.5" strokeDasharray="6 6" />
-          <g opacity="0.55">
-            <circle cx="245" cy="212" r="14" fill="#132524" stroke="#4f886b" strokeWidth="2" />
-            <text x="245" y="240" textAnchor="middle" fill="#89b59d" fontSize="11">C1 盐碱湿地（待开放）</text>
-            <circle cx="410" cy="212" r="14" fill="#132524" stroke="#4f886b" strokeWidth="2" />
-            <text x="410" y="240" textAnchor="middle" fill="#89b59d" fontSize="11">C2 催化培育站（待开放）</text>
-          </g>
-
-          {/* Active links */}
+        <svg viewBox="0 0 680 280" role="img" aria-label="三线探索拓扑地图">
           {links.map(([fromId, toId, color]) => {
             const a = byId.get(fromId)!
             const b = byId.get(toId)!
@@ -75,10 +69,10 @@ export function WorldMapDialog({ current, summary, onTravel, onReset, close }: {
             )
           })}
 
-          {/* Interactive nodes */}
           {summary.chapters.map((chapter) => {
             const isCurrent = chapter.id === current
             const stroke = chapter.completed ? '#8bf2c4' : chapter.unlocked ? branchColors[chapter.branch] : '#4a606d'
+            const symbol = chapter.completed ? '✓' : chapter.branch === 'math' ? 'M' : chapter.branch === 'physics' ? 'P' : chapter.branch === 'chemistry' ? 'C' : '★'
             return (
               <g
                 key={chapter.id}
@@ -86,19 +80,19 @@ export function WorldMapDialog({ current, summary, onTravel, onReset, close }: {
                 data-clickable={chapter.unlocked && !isCurrent}
                 onClick={() => { if (chapter.unlocked && !isCurrent) onTravel(chapter.id) }}
               >
-                {isCurrent && <circle cx={chapter.mapX} cy={chapter.mapY} r="22" fill="none" stroke="#f5d59c" strokeWidth="2" strokeDasharray="4 3" />}
+                {isCurrent && <circle cx={chapter.mapX} cy={chapter.mapY} r="21" fill="none" stroke="#f5d59c" strokeWidth="2" strokeDasharray="4 3" />}
                 <circle
                   cx={chapter.mapX}
                   cy={chapter.mapY}
-                  r="15"
+                  r="14"
                   fill={isCurrent ? '#2e4c56' : chapter.completed ? '#1c3e3a' : '#14242f'}
                   stroke={stroke}
                   strokeWidth={isCurrent ? 3 : 2}
                 />
                 <text x={chapter.mapX} y={chapter.mapY + 4} textAnchor="middle" fill="#eef6f6" fontSize="11" fontWeight="600">
-                  {chapter.completed ? '✓' : chapter.branch === 'math' ? 'M' : chapter.branch === 'physics' ? 'P' : '★'}
+                  {symbol}
                 </text>
-                <text x={chapter.mapX} y={chapter.mapY + 30} textAnchor="middle" fill={chapter.unlocked ? '#e7f2f2' : '#7f97a3'} fontSize="11">
+                <text x={chapter.mapX} y={chapter.mapY + 28} textAnchor="middle" fill={chapter.unlocked ? '#e7f2f2' : '#7f97a3'} fontSize="10.5">
                   {chapter.name}
                 </text>
               </g>
@@ -108,7 +102,7 @@ export function WorldMapDialog({ current, summary, onTravel, onReset, close }: {
       </div>
 
       <p>
-        已完成 {summary.chapters.filter((c) => c.completed).length}/{summary.chapters.length} 个已开放区域 · 累计获得 <strong>{summary.techEarned}</strong> 科技点。点击地图节点或下方列表即可前往。
+        已完成 {summary.chapters.filter((c) => c.completed).length}/{summary.chapters.length} 个探索区域 · 累计获得 <strong>{summary.techEarned}</strong> 科技点。点击地图节点或下方列表即可前往。
       </p>
 
       <div className="region-list">

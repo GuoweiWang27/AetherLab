@@ -333,6 +333,8 @@
 .pulse-temp-bar span { background: linear-gradient(90deg, #5eb8b0, #e6b86a 70%, #e0765c); }
 
 .math-region { background: radial-gradient(ellipse at 55% 15%, #163245, transparent 70%), #0b1622; }
+.chem-region { background: radial-gradient(ellipse at 55% 15%, #15362e, transparent 70%), #0b1918; }
+.foundry-region { background: radial-gradient(ellipse at 55% 15%, #3a201f, transparent 70%), #181013; }
 .valley button.tech-ready-btn { border-color: #78d8c8; color: #aef5e8; background: #18363b; }
 .world-map-dialog { width: min(760px, calc(100vw - 24px)); }
 .world-map-legend {

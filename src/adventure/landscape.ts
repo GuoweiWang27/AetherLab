@@ -424,3 +424,159 @@ export function paintSchedulerHub(c: Context, graphDone: boolean, recurrenceDone
   block(c, '#11222e', 492, 138, 24, 14)
   block(c, '#78e7da', 496, 143, 16, 3)
 }
+
+export function paintWetland(c: Context, densityDone: boolean, crystalDone: boolean) {
+  const sky = c.createLinearGradient(0, 0, 0, 172)
+  sky.addColorStop(0, '#0f2526')
+  sky.addColorStop(0.65, '#1f4440')
+  sky.addColorStop(1, '#3b6457')
+  c.fillStyle = sky
+  c.fillRect(0, 0, mapWidth, mapHeight)
+
+  ridge(c, '#1c3b38', 128, 22, 33)
+  ridge(c, '#173230', 146, 14, 91)
+
+  // Wetland marsh floor
+  block(c, '#142622', 0, floor, mapWidth, mapHeight - floor)
+  block(c, '#4f7a62', 0, floor, mapWidth, 3)
+  // Saltwater & oil pools
+  block(c, '#2d6864', 120, floor + 2, 140, 12)
+  block(c, '#8c7648', 135, floor + 2, 70, 3)
+
+  // Left return arch (x ~ 56)
+  block(c, '#446359', 28, 92, 54, 80)
+  block(c, '#0d1b18', 34, 98, 42, 74)
+
+  // Density separator tower (x ~ 210)
+  block(c, '#24423b', 180, 114, 60, 58)
+  block(c, '#b3894c', 192, 122, 36, 11)
+  block(c, '#3d8aa1', 192, 133, 36, 14)
+  block(c, '#786a54', 192, 147, 36, 11)
+  block(c, densityDone ? '#7ef0c2' : '#d6a46c', 206, 108, 8, 5)
+
+  // Crystallization vat (x ~ 370)
+  block(c, '#24423b', 338, 124, 64, 48)
+  block(c, '#122723', 348, 132, 44, 24)
+  block(c, crystalDone ? '#9cf7e2' : '#5f9ea3', 354, 140, 32, 12)
+  block(c, crystalDone ? '#84f5c7' : '#d69d66', 366, 118, 8, 5)
+
+  // Right gate to Greenhouse (x ~ 518)
+  const open = densityDone && crystalDone
+  block(c, '#4a6e61', 490, 86, 56, 86)
+  block(c, open ? '#102925' : '#2b423c', 496, 92, 44, 80)
+  block(c, open ? '#82f2bf' : '#c98866', 506, 98, 24, 4)
+}
+
+export function paintGreenhouse(c: Context, dilutionDone: boolean, catalysisDone: boolean) {
+  const bg = c.createLinearGradient(0, 0, 0, 172)
+  bg.addColorStop(0, '#0f2321')
+  bg.addColorStop(1, '#21453d')
+  c.fillStyle = bg
+  c.fillRect(0, 0, mapWidth, mapHeight)
+
+  // Glasshouse arches
+  for (let x = 24; x < mapWidth; x += 92) {
+    block(c, '#2d574c', x, 18, 4, 154)
+    block(c, '#3b6d5f', x + 4, 18, 84, 3)
+  }
+
+  block(c, '#11211d', 0, floor, mapWidth, mapHeight - floor)
+  block(c, '#588972', 0, floor, mapWidth, 3)
+
+  // Left return door (x ~ 56)
+  block(c, '#476b5d', 28, 92, 54, 80)
+  block(c, '#0c1a17', 34, 98, 42, 74)
+
+  // Dilution rack (x ~ 215)
+  block(c, '#24453c', 180, 124, 70, 48)
+  for (let i = 0; i < 3; i++) {
+    block(c, '#122621', 188 + i * 20, 132, 14, 24)
+    block(c, dilutionDone ? '#7ef0c2' : '#58a8a8', 190 + i * 20, 142, 10, 12)
+  }
+
+  // Catalysis reactor (x ~ 372)
+  block(c, '#24453c', 336, 114, 72, 58)
+  block(c, '#112520', 348, 122, 48, 30)
+  block(c, catalysisDone ? '#8bf7d8' : '#77b89c', 356, 130, 32, 16)
+
+  // Right gate to Titration Lab (x ~ 518)
+  const open = dilutionDone && catalysisDone
+  block(c, '#4c7365', 490, 86, 56, 86)
+  block(c, open ? '#102925' : '#2b423c', 496, 92, 44, 80)
+  block(c, open ? '#82f2bf' : '#c98866', 506, 98, 24, 4)
+}
+
+export function paintTitrationLab(c: Context, titrationDone: boolean, balanceDone: boolean) {
+  const bg = c.createLinearGradient(0, 0, 0, 172)
+  bg.addColorStop(0, '#0d1e22')
+  bg.addColorStop(1, '#1b3b3c')
+  c.fillStyle = bg
+  c.fillRect(0, 0, mapWidth, mapHeight)
+
+  for (let x = 22; x < mapWidth; x += 98) {
+    block(c, '#153032', x, 22, 74, 150)
+    block(c, '#2f5859', x + 74, 22, 6, 150)
+  }
+
+  block(c, '#0e1d1f', 0, floor, mapWidth, mapHeight - floor)
+  block(c, '#5c8c85', 0, floor, mapWidth, 3)
+
+  // Left return door (x ~ 56)
+  block(c, '#496e6b', 28, 92, 54, 80)
+  block(c, '#0c191a', 34, 98, 42, 74)
+
+  // Titration burette stand (x ~ 205)
+  block(c, '#234244', 172, 134, 66, 38)
+  block(c, '#679294', 202, 92, 4, 42)
+  block(c, titrationDone ? '#7ef0c2' : '#e08b6c', 194, 122, 20, 12)
+
+  // Stoichiometry console (x ~ 356)
+  block(c, '#234244', 320, 118, 72, 54)
+  block(c, '#102325', 328, 126, 56, 24)
+  block(c, balanceDone ? '#84f5c7' : '#eac588', 334, 136, 44, 4)
+
+  // Chem archive podium (x ~ 504)
+  block(c, '#2a4d4c', 486, 132, 36, 40)
+  block(c, '#112425', 492, 138, 24, 14)
+  block(c, '#82f2bf', 496, 143, 16, 3)
+}
+
+export function paintFoundry(c: Context, annealDone: boolean, distDone: boolean) {
+  const bg = c.createLinearGradient(0, 0, 0, 172)
+  bg.addColorStop(0, '#1f1418')
+  bg.addColorStop(0.65, '#382022')
+  bg.addColorStop(1, '#4c2b24')
+  c.fillStyle = bg
+  c.fillRect(0, 0, mapWidth, mapHeight)
+
+  // Geothermal lava glow vents
+  for (let x = 70; x < mapWidth; x += 150) {
+    const glow = c.createRadialGradient(x, 145, 4, x, 145, 58)
+    glow.addColorStop(0, '#e8783866')
+    glow.addColorStop(1, '#e8783800')
+    c.fillStyle = glow
+    c.fillRect(x - 58, 86, 116, 86)
+  }
+
+  block(c, '#1c1518', 0, floor, mapWidth, mapHeight - floor)
+  block(c, '#8c6550', 0, floor, mapWidth, 3)
+
+  // Left return door (x ~ 56)
+  block(c, '#6b5146', 28, 92, 54, 80)
+  block(c, '#181113', 34, 98, 42, 74)
+
+  // Glass annealing kiln (x ~ 210)
+  block(c, '#47302c', 174, 112, 72, 60)
+  block(c, '#221514', 184, 124, 52, 26)
+  block(c, annealDone ? '#9ae8e0' : '#f0944d', 190, 130, 40, 14)
+
+  // Power distribution panel (x ~ 362)
+  block(c, '#3e3236', 326, 116, 72, 56)
+  block(c, '#18171c', 334, 124, 56, 26)
+  block(c, distDone ? '#84f5c7' : '#f0b86c', 340, 134, 44, 4)
+
+  // Foundry log desk (x ~ 504)
+  block(c, '#4a3832', 486, 132, 36, 40)
+  block(c, '#1d1616', 492, 138, 24, 14)
+  block(c, '#f0be7a', 496, 143, 16, 3)
+}

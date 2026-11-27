@@ -36,7 +36,7 @@ export function TechTreeDialog({ summary, tech, onUnlock, onLab, close }: {
             <div key={node.id} className="region-card" data-current={unlocked}>
               <div>
                 <span className="valley-kicker">
-                  {node.branch === 'math' ? '数学与逻辑' : node.branch === 'physics' ? '物理与工程' : '河谷基础'} · {unlocked ? '已点亮' : `需要 ${node.cost} 科技点`}
+                  {node.branch === 'math' ? '数学与逻辑' : node.branch === 'physics' ? '物理与工程' : node.branch === 'chemistry' ? '化学与物质' : '河谷基础'} · {unlocked ? '已点亮' : `需要 ${node.cost} 科技点`}
                 </span>
                 <h3>{node.title}</h3>
                 <p>{unlocked ? node.labHint : node.description}</p>

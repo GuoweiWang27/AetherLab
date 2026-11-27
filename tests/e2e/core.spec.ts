@@ -72,9 +72,9 @@ test('completes the deep core chapter offline with pulse charging, archive log, 
   await button(page, '发现图鉴').click()
   await expect(page.getByRole('heading', { name: '定时脉冲充能' })).toBeVisible()
   await expect(page.getByRole('heading', { name: '旧日观测手记' })).toBeVisible()
-  await page.getByRole('tab', { name: /成就 \(8\/11\)/ }).click()
+  await page.getByRole('tab', { name: /成就 \(8\/15\)/ }).click()
   await expect(page.getByRole('heading', { name: '以太重燃' })).toBeVisible()
-  await page.getByRole('tab', { name: /挑战 \(3\/4\)/ }).click()
+  await page.getByRole('tab', { name: /挑战 \(3\/5\)/ }).click()
   await expect(page.getByRole('heading', { name: '零超温充能' })).toBeVisible()
   await button(page, '关闭发现图鉴').click()
 

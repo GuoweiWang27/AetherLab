@@ -66,8 +66,18 @@ export function DiscoveryBook({
   const graph = summary ? summary.foundGraph : false
   const recurrence = summary ? summary.foundRecurrence : false
   const mathNote = summary ? summary.foundMathNote : false
+  const density = summary ? summary.foundDensity : false
+  const recrystal = summary ? summary.foundRecrystal : false
+  const dilution = summary ? summary.foundDilution : false
+  const catalysis = summary ? summary.foundCatalysis : false
+  const titration = summary ? summary.foundTitration : false
+  const balance = summary ? summary.foundBalance : false
+  const chemNote = summary ? summary.foundChemNote : false
+  const anneal = summary ? summary.foundAnneal : false
+  const distribution = summary ? summary.foundDistribution : false
+  const foundryNote = summary ? summary.foundFoundryNote : false
 
-  const hasAny = salt || copper || circuit || thermostat || transport || water || pulse || linear || wave || logic || binary || graph || recurrence
+  const hasAny = salt || copper || circuit || thermostat || transport || water || pulse || linear || wave || logic || binary || graph || recurrence || density || recrystal || dilution || catalysis || titration || balance || anneal || distribution
 
   return (
     <dialog ref={dialog} className="valley-dialog journal-dialog" aria-labelledby="journal-title" onClose={close}>
@@ -113,6 +123,16 @@ export function DiscoveryBook({
           {graph && <div className="journal-entry"><Map /><div><h3>带权最短路（图论）</h3><p>边数最少不代表总损耗最低；沿权重累加最小的途径调度，可将 6 节点管网总损耗降至 9。</p></div></div>}
           {recurrence && <div className="journal-entry"><Sparkles /><div><h3>线性递推收敛</h3><p>递推 x(n+1) = a·x(n) + c 当 |a| &lt; 1 时收敛于不动点 c / (1 − a)，|a| ≥ 1 则发散。</p></div></div>}
           {mathNote && <div className="journal-entry"><ScrollText /><div><h3>算法中枢手记</h3><p>函数标定、布尔联锁与图论优化共同构成实验室的“数理骨架”，让物理与化学装置能精准协同。</p></div></div>}
+          {density && <div className="journal-entry"><Droplet /><div><h3>三相密度分层</h3><p>互不相溶的物质静置后按密度由小到大自上而下排布，可精准分层抽取油、水与泥沙。</p></div></div>}
+          {recrystal && <div className="journal-entry"><Sparkles /><div><h3>温差重结晶提纯</h3><p>利用高温高溶解度全溶、低温低溶解度过饱和析出的特性，可高效提纯粗晶盐。</p></div></div>}
+          {dilution && <div className="journal-entry"><FlaskConical /><div><h3>溶液稀释守恒</h3><p>稀释前后溶质质量守恒（C₁V₁ = C₂V₂），通过精确配比母液与纯水可得目标浓度。</p></div></div>}
+          {catalysis && <div className="journal-entry"><Sparkles /><div><h3>催化降活化能</h3><p>催化剂降低反应活化能垒，使反应在温和温度下高速进行，避免高温导致副反应失活。</p></div></div>}
+          {titration && <div className="journal-entry"><FlaskConical /><div><h3>酸碱中和滴定</h3><p>强酸强碱滴定在等当点附近会出现陡峭 pH 突跃，结合指示剂与小步长滴加可精准测定终点。</p></div></div>}
+          {balance && <div className="journal-entry"><Cpu /><div><h3>质量守恒配平</h3><p>化学反应前后各元素原子数目严格守恒，最小正整数系数配平是定量合成的基础。</p></div></div>}
+          {chemNote && <div className="journal-entry"><ScrollText /><div><h3>物质转化手记</h3><p>从相分离、重结晶到催化与滴定，物质转化始终服从守恒与平衡。</p></div></div>}
+          {anneal && <div className="journal-entry"><Flame /><div><h3>玻璃退火与热应力</h3><p>熔融石英经 500–600 °C 保温退火与缓慢冷却，可释放内部热应力避免炸裂。</p></div></div>}
+          {distribution && <div className="journal-entry"><Lightbulb /><div><h3>保险丝限流配电</h3><p>在额定电流上限内兼顾多负载功率，需要合理选择串并联拓扑与限流电阻。</p></div></div>}
+          {foundryNote && <div className="journal-entry"><ScrollText /><div><h3>地热工坊手记</h3><p>材料热处理与电力过流保护是高温工业装置稳定运行的两大基石。</p></div></div>}
         </div>
       )}
 

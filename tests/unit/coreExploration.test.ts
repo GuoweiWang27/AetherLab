@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { initialPulseState, pulseAmbient, pulseMaxTemp, stepPulse } from '../../src/adventure/pulseCharger'
 import { measure } from '../../src/adventure/ruinsState'
 import { summarizeExploration } from '../../src/adventure/journal'
+import { newChemBranch, newFoundry } from '../../src/adventure/chemState'
 import { newCore } from '../../src/adventure/coreState'
 import { newMathBranch } from '../../src/adventure/mathState'
 import { newRuins } from '../../src/adventure/ruinsState'
@@ -61,8 +62,11 @@ describe('exploration journal summary', () => {
       newRuins,
       newCore,
       newMathBranch,
+      { unlocked: [] },
+      newChemBranch,
+      newFoundry,
     )
-    expect(fresh.chapters.filter((c) => c.unlocked)).toHaveLength(2)
+    expect(fresh.chapters.filter((c) => c.unlocked)).toHaveLength(4)
     expect(fresh.discoveryCount).toBe(0)
     expect(fresh.achievementCount).toBe(0)
     expect(fresh.challengeCount).toBe(0)
@@ -81,6 +85,23 @@ describe('exploration journal summary', () => {
         graphSolved: true,
         recurrenceSolved: true,
         mathNoteRead: true,
+      },
+      { unlocked: [] },
+      {
+        ...newChemBranch,
+        densitySolved: true,
+        crystalSolved: true,
+        dilutionSolved: true,
+        catalysisSolved: true,
+        titrationSolved: true,
+        balanceSolved: true,
+        chemNoteRead: true,
+      },
+      {
+        ...newFoundry,
+        annealSolved: true,
+        distributionSolved: true,
+        foundryNoteRead: true,
       },
     )
     expect(completed.chapters.every((c) => c.unlocked && c.completed)).toBe(true)

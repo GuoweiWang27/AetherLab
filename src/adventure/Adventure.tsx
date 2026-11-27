@@ -2,6 +2,9 @@ import { useMemo, useState } from 'react'
 import { Cave } from './Cave'
 import { readCave, saveCave } from './caveProgress'
 import type { CaveSave } from './caveProgress'
+import { CatalystGreenhouse, GeothermalFoundry, SaltWetland, TitrationLab } from './ChemFoundryChapters'
+import { newChemBranch, newFoundry, readChemBranch, readFoundry, saveChemBranch, saveFoundry } from './chemState'
+import type { ChemBranchSave, FoundrySave } from './chemState'
 import { Core } from './Core'
 import { newCore, readCore, saveCore } from './coreState'
 import type { CoreSave } from './coreState'
@@ -20,7 +23,11 @@ import { readTech, saveTech, techNodes } from './techTree'
 import type { TechId, TechSave } from './techTree'
 import { Valley } from './Valley'
 
-const validRegions = new Set<RegionId>(['valley', 'cave', 'ruins', 'core', 'observatory', 'logic', 'scheduler'])
+const validRegions = new Set<RegionId>([
+  'valley', 'cave', 'foundry', 'ruins', 'core',
+  'observatory', 'logic', 'scheduler',
+  'wetland', 'greenhouse', 'titration',
+])
 
 function readSavedRegion(): RegionId | null {
   try {
@@ -44,6 +51,8 @@ export function Adventure({ onLab }: { onLab: () => void }) {
   const [ruins, setRuins] = useState(readRuins)
   const [core, setCore] = useState(readCore)
   const [math, setMath] = useState(readMathBranch)
+  const [chem, setChem] = useState(readChemBranch)
+  const [foundry, setFoundry] = useState(readFoundry)
   const [tech, setTech] = useState(readTech)
   const [region, setRegion] = useState<RegionId>(() => {
     const saved = readSavedRegion()
@@ -55,8 +64,8 @@ export function Adventure({ onLab }: { onLab: () => void }) {
   })
 
   const summary = useMemo(
-    () => summarizeExploration(valley, save, ruins, core, math, tech),
-    [valley, save, ruins, core, math, tech],
+    () => summarizeExploration(valley, save, ruins, core, math, tech, chem, foundry),
+    [valley, save, ruins, core, math, tech, chem, foundry],
   )
 
   function updateValley(next: ValleySave) {
@@ -86,6 +95,16 @@ export function Adventure({ onLab }: { onLab: () => void }) {
   function updateMath(next: MathBranchSave) {
     setMath(next)
     saveMathBranch(next)
+  }
+
+  function updateChem(next: ChemBranchSave) {
+    setChem(next)
+    saveChemBranch(next)
+  }
+
+  function updateFoundry(next: FoundrySave) {
+    setFoundry(next)
+    saveFoundry(next)
   }
 
   function unlockTech(id: TechId) {
@@ -127,6 +146,8 @@ export function Adventure({ onLab }: { onLab: () => void }) {
     setRuins(newRuins)
     setCore(newCore)
     setMath(newMathBranch)
+    setChem(newChemBranch)
+    setFoundry(newFoundry)
     setTech({ unlocked: [] })
     setRegion('valley')
   }
@@ -140,64 +161,27 @@ export function Adventure({ onLab }: { onLab: () => void }) {
   if (region === 'scheduler') {
     return <SchedulerHub save={math} update={updateMath} summary={summary} tech={tech} onUnlockTech={unlockTech} onTravel={travel} onReset={resetAll} onLab={onLab} />
   }
+  if (region === 'wetland') {
+    return <SaltWetland save={chem} update={updateChem} summary={summary} tech={tech} onUnlockTech={unlockTech} onTravel={travel} onReset={resetAll} onLab={onLab} />
+  }
+  if (region === 'greenhouse') {
+    return <CatalystGreenhouse save={chem} update={updateChem} summary={summary} tech={tech} onUnlockTech={unlockTech} onTravel={travel} onReset={resetAll} onLab={onLab} />
+  }
+  if (region === 'titration') {
+    return <TitrationLab save={chem} update={updateChem} summary={summary} tech={tech} onUnlockTech={unlockTech} onTravel={travel} onReset={resetAll} onLab={onLab} />
+  }
+  if (region === 'foundry') {
+    return <GeothermalFoundry save={foundry} update={updateFoundry} summary={summary} tech={tech} onUnlockTech={unlockTech} onTravel={travel} onReset={resetAll} onLab={onLab} />
+  }
   if (region === 'core' && save.stage === 'done' && ruins.supplied) {
-    return (
-      <Core
-        save={core}
-        update={updateCore}
-        onBack={() => travel('ruins')}
-        onLab={onLab}
-        summary={summary}
-        tech={tech}
-        onUnlockTech={unlockTech}
-        onTravel={travel}
-        onReset={resetAll}
-      />
-    )
+    return <Core save={core} update={updateCore} onBack={() => travel('ruins')} onLab={onLab} summary={summary} tech={tech} onUnlockTech={unlockTech} onTravel={travel} onReset={resetAll} />
   }
   if (region === 'ruins' && save.stage === 'done') {
-    return (
-      <Ruins
-        save={ruins}
-        update={updateRuins}
-        onBack={() => travel('cave')}
-        onCore={() => travel('core')}
-        onLab={onLab}
-        summary={summary}
-        tech={tech}
-        onUnlockTech={unlockTech}
-        onTravel={travel}
-        onReset={resetAll}
-      />
-    )
+    return <Ruins save={ruins} update={updateRuins} onBack={() => travel('cave')} onCore={() => travel('core')} onLab={onLab} summary={summary} tech={tech} onUnlockTech={unlockTech} onTravel={travel} onReset={resetAll} />
   }
   if (region === 'cave' && valley.stage === 'complete') {
-    return (
-      <Cave
-        save={save}
-        onSave={update}
-        onLab={onLab}
-        onRuins={() => travel('ruins')}
-        summary={summary}
-        tech={tech}
-        onUnlockTech={unlockTech}
-        onTravel={travel}
-        onReset={resetAll}
-      />
-    )
+    return <Cave save={save} onSave={update} onLab={onLab} onRuins={() => travel('ruins')} summary={summary} tech={tech} onUnlockTech={unlockTech} onTravel={travel} onReset={resetAll} />
   }
 
-  return (
-    <Valley
-      save={valley}
-      onSave={updateValley}
-      onLab={onLab}
-      onCave={() => travel('cave')}
-      summary={summary}
-      tech={tech}
-      onUnlockTech={unlockTech}
-      onTravel={travel}
-      onReset={resetAll}
-    />
-  )
+  return <Valley save={valley} onSave={updateValley} onLab={onLab} onCave={() => travel('cave')} summary={summary} tech={tech} onUnlockTech={unlockTech} onTravel={travel} onReset={resetAll} />
 }

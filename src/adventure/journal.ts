@@ -1,4 +1,6 @@
 import type { CaveSave } from './caveProgress'
+import { isFoundryComplete, isGreenhouseComplete, isTitrationComplete, isWetlandComplete, newChemBranch, newFoundry } from './chemState'
+import type { ChemBranchSave, FoundrySave } from './chemState'
 import type { CoreSave } from './coreState'
 import { isLogicRelayComplete, isObservatoryComplete, isSchedulerComplete, newMathBranch } from './mathState'
 import type { MathBranchSave } from './mathState'
@@ -7,7 +9,18 @@ import type { RuinsSave } from './ruinsState'
 import { computeTechPoints } from './techTree'
 import type { TechSave } from './techTree'
 
-export type RegionId = 'valley' | 'cave' | 'ruins' | 'core' | 'observatory' | 'logic' | 'scheduler'
+export type RegionId =
+  | 'valley'
+  | 'cave'
+  | 'foundry'
+  | 'ruins'
+  | 'core'
+  | 'observatory'
+  | 'logic'
+  | 'scheduler'
+  | 'wetland'
+  | 'greenhouse'
+  | 'titration'
 export type BranchId = 'origin' | 'math' | 'physics' | 'chemistry'
 
 export interface ChapterStatus {
@@ -54,6 +67,16 @@ export interface ExplorationSummary {
   foundGraph: boolean
   foundRecurrence: boolean
   foundMathNote: boolean
+  foundDensity: boolean
+  foundRecrystal: boolean
+  foundDilution: boolean
+  foundCatalysis: boolean
+  foundTitration: boolean
+  foundBalance: boolean
+  foundChemNote: boolean
+  foundAnneal: boolean
+  foundDistribution: boolean
+  foundFoundryNote: boolean
   discoveryCount: number
   discoveryTotal: number
   achievements: AchievementItem[]
@@ -72,6 +95,8 @@ export function summarizeExploration(
   core: CoreSave,
   math: MathBranchSave = newMathBranch,
   tech: TechSave = { unlocked: [] },
+  chem: ChemBranchSave = newChemBranch,
+  foundry: FoundrySave = newFoundry,
 ): ExplorationSummary {
   const foundSalt = valley.stage === 'deliver' || valley.stage === 'cave' || valley.stage === 'complete'
   const valleyDone = valley.stage === 'complete'
@@ -88,6 +113,10 @@ export function summarizeExploration(
   const obsDone = isObservatoryComplete(math)
   const logicDone = isLogicRelayComplete(math)
   const schedDone = isSchedulerComplete(math)
+  const wetlandDone = isWetlandComplete(chem)
+  const greenhouseDone = isGreenhouseComplete(chem)
+  const titrationDone = isTitrationComplete(chem)
+  const foundryDone = isFoundryComplete(foundry)
 
   const chapters: ChapterStatus[] = [
     {
@@ -98,8 +127,8 @@ export function summarizeExploration(
       summary: '采集盐水并完成简单蒸馏，恢复实验站供水与全区枢纽。',
       unlocked: true,
       completed: valleyDone,
-      mapX: 90,
-      mapY: 140,
+      mapX: 80,
+      mapY: 145,
     },
     // Branch M: Mathematics & Logic Control
     {
@@ -110,8 +139,8 @@ export function summarizeExploration(
       summary: '通过一次函数线性校准与正弦谐波叠加，标定河谷观测仪。',
       unlocked: true,
       completed: obsDone,
-      mapX: 245,
-      mapY: 56,
+      mapX: 235,
+      mapY: 50,
     },
     {
       id: 'logic',
@@ -121,8 +150,8 @@ export function summarizeExploration(
       summary: '搭建布尔逻辑门真值表与 4 位二进制偶校验编码器。',
       unlocked: obsDone,
       completed: logicDone,
-      mapX: 410,
-      mapY: 56,
+      mapX: 405,
+      mapY: 50,
     },
     {
       id: 'scheduler',
@@ -133,7 +162,7 @@ export function summarizeExploration(
       unlocked: logicDone,
       completed: schedDone,
       mapX: 575,
-      mapY: 56,
+      mapY: 50,
     },
     // Branch P: Physics & Engineering
     {
@@ -144,8 +173,8 @@ export function summarizeExploration(
       summary: '采掘铜矿与煤，在熔炼台铸造铜件并修复矿车轨道。',
       unlocked: valleyDone,
       completed: caveDone,
-      mapX: 245,
-      mapY: 140,
+      mapX: 215,
+      mapY: 145,
     },
     {
       id: 'ruins',
@@ -155,8 +184,8 @@ export function summarizeExploration(
       summary: '恢复直流照明、搭建恒温回路、定量回收与自动供水系统。',
       unlocked: valleyDone && caveDone,
       completed: foundWater,
-      mapX: 410,
-      mapY: 140,
+      mapX: 355,
+      mapY: 145,
     },
     {
       id: 'core',
@@ -166,8 +195,53 @@ export function summarizeExploration(
       summary: '采集催化晶体，利用定时脉冲安全充能并点亮以太核心。',
       unlocked: valleyDone && caveDone && foundWater,
       completed: core.activated,
+      mapX: 495,
+      mapY: 145,
+    },
+    {
+      id: 'foundry',
+      branch: 'physics',
+      kicker: '物理线 P4',
+      name: '地热炼炉坊',
+      summary: '熔融石英并控温退火释放热应力，在 2.5A 保险丝上限内完成稳压配电。',
+      unlocked: true,
+      completed: foundryDone,
+      mapX: 615,
+      mapY: 145,
+    },
+    // Branch C: Chemistry & Matter Transformation
+    {
+      id: 'wetland',
+      branch: 'chemistry',
+      kicker: '化学线 C1',
+      name: '盐碱湿地',
+      summary: '通过三相密度分层与温差重结晶，提纯燃料油、盐水与粗晶盐。',
+      unlocked: true,
+      completed: wetlandDone,
+      mapX: 235,
+      mapY: 236,
+    },
+    {
+      id: 'greenhouse',
+      branch: 'chemistry',
+      kicker: '化学线 C2',
+      name: '催化培育站',
+      summary: '精准稀释 6% 培养液，结合催化晶体与温和温控实现高产率反应。',
+      unlocked: wetlandDone,
+      completed: greenhouseDone,
+      mapX: 405,
+      mapY: 236,
+    },
+    {
+      id: 'titration',
+      branch: 'chemistry',
+      kicker: '化学线 C3',
+      name: '酸碱滴定室',
+      summary: '精准滴定至中性等当点，并依据质量守恒配平关键化学方程式。',
+      unlocked: greenhouseDone,
+      completed: titrationDone,
       mapX: 575,
-      mapY: 140,
+      mapY: 236,
     },
   ]
 
@@ -185,6 +259,14 @@ export function summarizeExploration(
     math.binarySolved,
     math.graphSolved,
     math.recurrenceSolved,
+    chem.densitySolved,
+    chem.crystalSolved,
+    chem.dilutionSolved,
+    chem.catalysisSolved,
+    chem.titrationSolved,
+    chem.balanceSolved,
+    foundry.annealSolved,
+    foundry.distributionSolved,
   ]
   const discoveryCount = discoveryFlags.filter(Boolean).length
 
@@ -197,9 +279,13 @@ export function summarizeExploration(
     { id: 'water', title: '自动水务', description: '搭建泵阀管路并在 18.0 L 自动停泵。', unlocked: foundWater },
     { id: 'pulse', title: '脉冲工程师', description: '利用定时脉冲在安全温度内充满深层核心。', unlocked: foundPulse },
     { id: 'core-end', title: '以太重燃', description: '阅读旧日观测日志并点亮深层以太核心。', unlocked: core.activated && foundArchive },
+    { id: 'foundry', title: '地热匠师', description: '完成地热炼炉坊的玻璃退火与稳压配电。', unlocked: foundryDone },
     { id: 'math-m1', title: '观测校准师', description: '完成观测塔的线性标定与谐波叠加实验。', unlocked: obsDone },
     { id: 'math-m2', title: '布尔架构师', description: '完成逻辑中继站的真值表联锁与二进制校验。', unlocked: logicDone },
     { id: 'math-m3', title: '算法调度官', description: '完成递归调度中枢的最短路与迭代收敛控制。', unlocked: schedDone },
+    { id: 'chem-c1', title: '湿地提纯者', description: '完成盐碱湿地的三相密度分层与重结晶提纯。', unlocked: wetlandDone },
+    { id: 'chem-c2', title: '催化培育师', description: '完成催化培育站的精准稀释与催化反应协同。', unlocked: greenhouseDone },
+    { id: 'chem-c3', title: '滴定平衡师', description: '完成酸碱滴定室的中和滴定与化学方程式配平。', unlocked: titrationDone },
   ]
 
   const zeroTripCircuit = foundCircuit && ruins.wiring.trip === null
@@ -221,7 +307,7 @@ export function summarizeExploration(
     {
       id: 'full-archive',
       title: '全图鉴考察',
-      description: '记录物理线全部 7 项实验流程，并阅读深层能源室的旧日观测日志。',
+      description: '记录物理主线全部基础实验流程，并阅读深层能源室的旧日观测日志。',
       completed: allPhysicsDiscoveries,
     },
     {
@@ -230,9 +316,15 @@ export function summarizeExploration(
       description: '完成数学与逻辑控制线全部 6 个核心数学谜题并阅读算法手记。',
       completed: obsDone && logicDone && schedDone && math.mathNoteRead,
     },
+    {
+      id: 'chem-master',
+      title: '物质转化大师',
+      description: '完成化学与物质转化线全部 6 个实验并阅读物质转化手记。',
+      completed: wetlandDone && greenhouseDone && titrationDone && chem.chemNoteRead,
+    },
   ]
 
-  const techStats = computeTechPoints(valley, cave, ruins, core, math, tech)
+  const techStats = computeTechPoints(valley, cave, ruins, core, math, tech, chem, foundry)
 
   return {
     chapters,
@@ -252,6 +344,16 @@ export function summarizeExploration(
     foundGraph: math.graphSolved,
     foundRecurrence: math.recurrenceSolved,
     foundMathNote: math.mathNoteRead,
+    foundDensity: chem.densitySolved,
+    foundRecrystal: chem.crystalSolved,
+    foundDilution: chem.dilutionSolved,
+    foundCatalysis: chem.catalysisSolved,
+    foundTitration: chem.titrationSolved,
+    foundBalance: chem.balanceSolved,
+    foundChemNote: chem.chemNoteRead,
+    foundAnneal: foundry.annealSolved,
+    foundDistribution: foundry.distributionSolved,
+    foundFoundryNote: foundry.foundryNoteRead,
     discoveryCount,
     discoveryTotal: discoveryFlags.length,
     achievements,

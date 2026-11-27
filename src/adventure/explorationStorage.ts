@@ -4,6 +4,8 @@ export const explorationKeys = {
   ruins: 'aetherlab.ruins.v1',
   core: 'aetherlab.core.v1',
   math: 'aetherlab.math.v1',
+  chem: 'aetherlab.chem.v1',
+  foundry: 'aetherlab.foundry.v1',
   tech: 'aetherlab.tech.v1',
   region: 'aetherlab.region.v1',
 } as const
