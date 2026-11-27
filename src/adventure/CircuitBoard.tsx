@@ -1,19 +1,24 @@
-import { Battery, Box, Cable, Droplet, Flame, Lightbulb, PackageCheck, PackageOpen, ToggleLeft, Trash2, Zap } from 'lucide-react'
+import { Battery, Box, Cable, Droplet, Flame, Gauge, Lightbulb, PackageCheck, PackageOpen, ToggleLeft, Trash2, Wind, Zap } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
-import { measure, partIds, parts, protect, terminal, terminalName } from './ruinsState'
+import { distributionFuseLimit, measure, measureDistribution, partIds, parts, protect, protectDistribution, terminal, terminalName } from './ruinsState'
 import type { Part, Position, Wiring } from './ruinsState'
 
-const icons = { battery: Battery, lamp: Lightbulb, switch: ToggleLeft, copper: Box, glass: Box, heater: Flame, feeder: PackageOpen, collector: PackageCheck, waterPump: Droplet, charger: Zap }
+const icons = {
+  battery: Battery, lamp: Lightbulb, switch: ToggleLeft, copper: Box, glass: Box,
+  heater: Flame, feeder: PackageOpen, collector: PackageCheck, waterPump: Droplet,
+  charger: Zap, busSource: Zap, furnaceCtrl: Flame, coolingFan: Wind, resistor: Gauge,
+}
 const wireColors = ['#78dacf', '#dfad7d', '#98b6ed', '#e1a1c7']
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
-const availableParts: Record<'light' | 'heat' | 'transport' | 'water' | 'pulse', readonly Part[]> = {
+const availableParts: Record<'light' | 'heat' | 'transport' | 'water' | 'pulse' | 'distribution', readonly Part[]> = {
   light: ['battery', 'switch', 'lamp', 'copper', 'glass'],
   heat: ['battery', 'switch', 'heater', 'copper', 'glass'],
   transport: ['battery', 'switch', 'feeder', 'collector', 'copper', 'glass'],
   water: ['battery', 'switch', 'waterPump', 'copper', 'glass'],
   pulse: ['battery', 'switch', 'charger', 'copper', 'glass'],
+  distribution: ['busSource', 'switch', 'furnaceCtrl', 'coolingFan', 'resistor', 'copper'],
 }
 
 export function CircuitBoard({ wiring, change, stable = false, mode = 'light', loadOn = true }: {
@@ -28,7 +33,10 @@ export function CircuitBoard({ wiring, change, stable = false, mode = 'light', l
   const [hint, setHint] = useState(false)
   const [example, setExample] = useState(false)
   const [message, setMessage] = useState('')
+  const isDistribution = mode === 'distribution'
   const readings = useMemo(() => measure(wiring, undefined, loadOn), [wiring, loadOn])
+  const distReadings = useMemo(() => measureDistribution(wiring), [wiring])
+  const guard = isDistribution ? protectDistribution : protect
   const load = mode === 'heat' ? '电阻加热器' : mode === 'water' ? '水泵电机' : mode === 'pulse' ? '核心充能器' : '检修灯'
   const transport = mode === 'transport'
   const layout = useMemo(() => preview ? { ...wiring.layout, [preview.id]: preview.point } : wiring.layout, [preview, wiring.layout])
@@ -105,7 +113,7 @@ export function CircuitBoard({ wiring, change, stable = false, mode = 'light', l
       return
     }
     const exists = wiring.wires.some(([a, b]) => (a === id && b === selected) || (a === selected && b === id))
-    if (!exists) change(protect({ ...wiring, wires: [...wiring.wires, [selected, id]] }))
+    if (!exists) change(guard({ ...wiring, wires: [...wiring.wires, [selected, id]] }))
     setSelected(null)
   }
 
@@ -121,9 +129,13 @@ export function CircuitBoard({ wiring, change, stable = false, mode = 'light', l
         <button type="button" aria-expanded={hint} onClick={() => { setHint(!hint); setExample(false) }}>提示</button>
       </div>
       {hint && <div className="apparatus-hint">
-        <p>{transport ? '送料器停止后，回收器还要继续收走途中的材料。想一想怎样让两台设备各有一条供电支路。' : `电流需要闭合回路。先看开关能否接通，再想想${load}的两个端子如何分别通向电池两极。`}</p>
+        <p>{isDistribution
+          ? '12V母线（内阻 1 Ω）配有 2.5 A 保险丝。把两台 6 Ω 设备直接并联会使总电流达 3.0 A 烧断保险丝；你可以采用串联，或并联后再串联 2 Ω 限流电阻！'
+          : transport ? '送料器停止后，回收器还要继续收走途中的材料。想一想怎样让两台设备各有一条供电支路。' : `电流需要闭合回路。先看开关能否接通，再想想${load}的两个端子如何分别通向电池两极。`}</p>
         <button type="button" aria-expanded={example} onClick={() => setExample(!example)}>接线建议</button>
-        {example && <p>{transport
+        {example && <p>{isDistribution
+          ? '方案一（并联限流）：12V母线正极→开关→限流电阻，限流电阻右端分别接主炉温控左端与冷却风机左端，两台设备右端接回12V母线负极（总电流 2.00 A，单台 6.00 W）。方案二（直接串联）：母线正极→开关→主炉温控→冷却风机→母线负极（总电流 0.92 A，单台 5.11 W）。'
+          : transport
           ? '电池正极接开关左端，开关右端分别接两台设备的左端，两台设备的右端都接回电池负极。选择送料计数规则，把阈值设为目标数量，再合上开关运行批次。'
           : `依次连接电池正极到开关左端、开关右端到${load}左端、${load}右端到电池负极。合上开关，观察读数变化。`}</p>}
       </div>}
@@ -142,7 +154,8 @@ export function CircuitBoard({ wiring, change, stable = false, mode = 'light', l
           return <div key={id} className="ruins-part" style={{ left: `${point.x}%`, top: `${point.y}%` }}
             data-lit={(id === 'lamp' && readings.power > 0.01) || (id === 'heater' && readings.heaterPower > 0.01) ||
               (id === 'feeder' && readings.feederPower >= 1) || (id === 'collector' && readings.collectorPower >= 1) ||
-              (id === 'waterPump' && readings.pumpPower >= 1) || (id === 'charger' && readings.chargerPower >= 1)}>
+              (id === 'waterPump' && readings.pumpPower >= 1) || (id === 'charger' && readings.chargerPower >= 1) ||
+              (id === 'furnaceCtrl' && distReadings.furnacePower >= 4) || (id === 'coolingFan' && distReadings.fanPower >= 4)}>
             <button type="button" className="ruins-drag" aria-label={`移动${parts[id].name}`} {...dragHandlers(id)}
               onClick={(event) => { if (!event.detail) setPlacement(id) }}>
               <Icon /><span>{parts[id].name}</span>
@@ -151,7 +164,7 @@ export function CircuitBoard({ wiring, change, stable = false, mode = 'light', l
               const endpoint = terminal(id, side)
               return <button key={side} type="button" className="ruins-terminal" data-side={side} aria-label={terminalName(endpoint)}
                 aria-pressed={selected === endpoint} onClick={() => { setPlacement(null); connect(endpoint) }}>
-                {id === 'battery' ? side === 0 ? '+' : '−' : '·'}
+                {id === 'battery' || id === 'busSource' ? side === 0 ? '+' : '−' : '·'}
               </button>
             })}
           </div>
@@ -159,9 +172,11 @@ export function CircuitBoard({ wiring, change, stable = false, mode = 'light', l
       </div>
       <div className="ruins-tools">
         <button type="button" disabled={!wiring.layout.switch} aria-pressed={wiring.closed}
-          onClick={() => change(protect({ ...wiring, closed: !wiring.closed }))}>{wiring.closed ? '断开开关' : '合上开关'}</button>
+          onClick={() => change(guard({ ...wiring, closed: !wiring.closed }))}>{wiring.closed ? '断开开关' : '合上开关'}</button>
         <button type="button" disabled={wiring.trip === null} onClick={() => {
-          if (measure(wiring, true).current > 0.8) { setMessage('过流路径仍存在，请拆线或断开开关。'); return }
+          const checkCurrent = isDistribution ? measureDistribution(wiring, true).current : measure(wiring, true).current
+          const limit = isDistribution ? distributionFuseLimit : 0.8
+          if (checkCurrent > limit) { setMessage('过流路径仍存在，请拆线或断开开关。'); return }
           setMessage('')
           change({ ...wiring, trip: null })
         }}>复位保护</button>
@@ -169,9 +184,12 @@ export function CircuitBoard({ wiring, change, stable = false, mode = 'light', l
       </div>
       {message && wiring.trip !== null && <p role="status">{message}</p>}
       <dl className="ruins-readings">
-        <div><dt>电源端电压</dt><dd>{readings.voltage.toFixed(2)} V</dd></div>
-        <div><dt>电源支路电流</dt><dd>{readings.current.toFixed(2)} A</dd></div>
-        {transport ? <>
+        <div><dt>{isDistribution ? '母线端电压' : '电源端电压'}</dt><dd>{(isDistribution ? distReadings.voltage : readings.voltage).toFixed(2)} V</dd></div>
+        <div><dt>{isDistribution ? '总电流 (上限 2.50 A)' : '电源支路电流'}</dt><dd>{(isDistribution ? distReadings.current : readings.current).toFixed(2)} A</dd></div>
+        {isDistribution ? <>
+          <div><dt>主炉温控功率</dt><dd>{distReadings.furnacePower.toFixed(2)} W</dd></div>
+          <div><dt>冷却风机功率</dt><dd>{distReadings.fanPower.toFixed(2)} W</dd></div>
+        </> : transport ? <>
           <div><dt>送料器功率</dt><dd>{readings.feederPower.toFixed(2)} W</dd></div>
           <div><dt>回收器功率</dt><dd>{readings.collectorPower.toFixed(2)} W</dd></div>
         </> : <div><dt>{load}功率</dt><dd>{(mode === 'heat' ? readings.heaterPower : mode === 'water' ? readings.pumpPower : mode === 'pulse' ? readings.chargerPower : readings.power).toFixed(2)} W</dd></div>}
@@ -181,7 +199,7 @@ export function CircuitBoard({ wiring, change, stable = false, mode = 'light', l
           <Cable style={{ color: wireColors[index % wireColors.length] }} />
           <span>{terminalName(a)} ↔ {terminalName(b)}</span>
           <button type="button" aria-label={`拆除${terminalName(a)}到${terminalName(b)}的导线`}
-            onClick={() => { setMessage(''); change(protect({ ...wiring, wires: wiring.wires.filter((_, i) => i !== index) })) }}><Trash2 /></button>
+            onClick={() => { setMessage(''); change(guard({ ...wiring, wires: wiring.wires.filter((_, i) => i !== index) })) }}><Trash2 /></button>
         </li>)}
       </ul>}
     </section>

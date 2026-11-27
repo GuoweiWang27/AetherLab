@@ -1,5 +1,7 @@
 import { explorationKeys } from './explorationStorage'
 import { mapWidth } from './progress'
+import { newRuins, readWiring } from './ruinsState'
+import type { Wiring } from './ruinsState'
 
 export interface ChemBranchSave {
   // C1: Salt Wetland
@@ -22,6 +24,7 @@ export interface FoundrySave {
   annealSolved: boolean
   distributionSolved: boolean
   foundryNoteRead: boolean
+  wiring?: Wiring
 }
 
 export const newChemBranch: ChemBranchSave = {
@@ -42,6 +45,7 @@ export const newFoundry: FoundrySave = {
   annealSolved: false,
   distributionSolved: false,
   foundryNoteRead: false,
+  wiring: newRuins.wiring,
 }
 
 let chemSession = newChemBranch
@@ -86,6 +90,7 @@ export function readFoundry(): FoundrySave {
       annealSolved: raw.annealSolved === true,
       distributionSolved: raw.distributionSolved === true,
       foundryNoteRead: raw.foundryNoteRead === true,
+      wiring: readWiring(raw.wiring, 12) ?? newRuins.wiring,
     }
   } catch {
     return foundrySession

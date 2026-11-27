@@ -15,6 +15,7 @@ import { isFoundryComplete, isGreenhouseComplete, isTitrationComplete, isWetland
 import type { ChemBranchSave, FoundrySave } from './chemState'
 import type { ExplorationSummary, RegionId } from './journal'
 import { paintFoundry, paintGreenhouse, paintTitrationLab, paintWetland } from './landscape'
+import { newRuins } from './ruinsState'
 import { TechTreeDialog } from './TechTreeDialog'
 import type { TechId, TechSave } from './techTree'
 import { TerrainMap } from './TerrainMap'
@@ -391,12 +392,16 @@ export function GeothermalFoundry({ save, update, summary, tech, onUnlockTech, o
               setNotice('玻璃退火成功，获得 +1 科技点！请前往稳压配电盘。')
               window.scrollTo({ top: 0, behavior: 'smooth' })
             }} />
-            : <DistributionBench completed={save.distributionSolved} record={() => {
-              update({ ...save, distributionSolved: true, x: walker.location() })
-              setBench(null)
-              setNotice('稳压配电达标，获得 +1 科技点！地热炼炉坊全部完工。')
-              window.scrollTo({ top: 0, behavior: 'smooth' })
-            }} />}
+            : <DistributionBench
+              wiring={save.wiring ?? newRuins.wiring}
+              change={(next) => update({ ...save, wiring: next, x: walker.location() })}
+              completed={save.distributionSolved}
+              record={() => {
+                update({ ...save, distributionSolved: true, x: walker.location() })
+                setBench(null)
+                setNotice('稳压配电达标，获得 +1 科技点！地热炼炉坊全部完工。')
+                window.scrollTo({ top: 0, behavior: 'smooth' })
+              }} />}
         </div>}
       </div>
       {book && <DiscoveryBook summary={summary} close={() => setBook(false)} />}

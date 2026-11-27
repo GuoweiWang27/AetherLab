@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { CircuitBoard } from './CircuitBoard'
 import {
   crystalInitialSolute,
   evaluateAnnealing,
@@ -7,7 +8,6 @@ import {
   evaluateCrystallization,
   evaluateDensitySeparation,
   evaluateDilution,
-  evaluateDistribution,
   evaluateTitration,
   solubilityAt,
   stockConcentration,
@@ -15,7 +15,9 @@ import {
   targetVolume,
   titrationPh,
 } from './chemPuzzles'
-import type { CircuitTopology, LayerZone, StirLevel } from './chemPuzzles'
+import type { LayerZone, StirLevel } from './chemPuzzles'
+import { measureDistribution } from './ruinsState'
+import type { Wiring } from './ruinsState'
 
 // C1-1: Three-phase density separation
 export function DensitySeparationBench({ completed, record }: { completed: boolean; record: () => void }) {
@@ -393,46 +395,34 @@ export function AnnealingBench({ completed, record }: { completed: boolean; reco
   )
 }
 
-// P4-2: Series / Parallel Power Distribution Bench
-export function DistributionBench({ completed, record }: { completed: boolean; record: () => void }) {
-  const [topology, setTopology] = useState<CircuitTopology>('series')
-  const [limiterOhms, setLimiterOhms] = useState(0)
-  const [hint, setHint] = useState(false)
-  const [example, setExample] = useState(false)
-  const result = useMemo(() => evaluateDistribution(topology, limiterOhms), [topology, limiterOhms])
+// P4-2: Interactive Drag-and-Wire Power Distribution Bench
+export function DistributionBench({ wiring, change, completed, record }: {
+  wiring: Wiring
+  change: (next: Wiring) => void
+  completed: boolean
+  record: () => void
+}) {
+  const readings = useMemo(() => measureDistribution(wiring), [wiring])
+  const tripped = wiring.trip !== null
+  const furnaceOk = !tripped && readings.furnacePower >= 4
+  const fanOk = !tripped && readings.fanPower >= 4
+  const solved = furnaceOk && fanOk
 
   return (
     <div className="math-bench">
-      <p>12 V 直流母线配有 <strong>2.5 A 保险丝</strong>，需要同时驱动两台 6 Ω 设备（主炉温控与冷却风机）。选择拓扑与限流电阻，使总电流 ≤ 2.5 A 且<strong>每台设备功率 ≥ 4.0 W</strong>。</p>
-      <div className="ruins-tools transport-controls">
-        <label>连接拓扑
-          <select aria-label="连接拓扑" value={topology} onChange={(e) => setTopology(e.target.value as CircuitTopology)}>
-            <option value="series">串联（两台首尾相连）</option>
-            <option value="parallel">并联（两台各自独立支路）</option>
-          </select>
-        </label>
-        <label>母线限流电阻
-          <select aria-label="母线限流电阻" value={limiterOhms} onChange={(e) => setLimiterOhms(Number(e.target.value))}>
-            {[0, 2, 3, 4, 6].map((v) => <option key={v} value={v}>{v} Ω</option>)}
-          </select>
-        </label>
-        <button type="button" className={result.solved && !completed ? 'ruins-record-ready' : undefined}
-          disabled={!result.solved || completed} onClick={record}>记录配电结果</button>
-        <button type="button" aria-expanded={hint} onClick={() => { setHint(!hint); setExample(false) }}>提示</button>
+      <p>拖动或点选元器件放到电路板上，再依次点击端子接线。在 <strong>12 V 母线（内阻 1 Ω）</strong>与 <strong>2.50 A 保险丝</strong>保护下，让「主炉温控（6 Ω）」与「冷却风机（6 Ω）」功率均达到 <strong>≥ 4.00 W</strong>。</p>
+      <div className="ruins-tools">
+        <span>主炉温控：<strong>{readings.furnacePower.toFixed(2)} W</strong> {furnaceOk ? '✓' : '（需 ≥ 4.0 W）'}</span>
+        <span>冷却风机：<strong>{readings.fanPower.toFixed(2)} W</strong> {fanOk ? '✓' : '（需 ≥ 4.0 W）'}</span>
+        <button type="button" className={solved && !completed ? 'ruins-record-ready' : undefined}
+          disabled={!solved || completed} onClick={record}>记录配电结果</button>
       </div>
-      {hint && <div className="apparatus-hint">
-        <p>两台 6 Ω 串联时总阻 12 Ω，电流仅 1 A（单台 6 W，但需注意加电阻后功率下降）；并联时等效 3 Ω，不加限流会达 4 A 烧保险丝，串联适当限流电阻即可兼顾保险丝与功率！</p>
-        <button type="button" aria-expanded={example} onClick={() => setExample(!example)}>参数建议</button>
-        {example && <p>可选「并联 + 2 Ω 限流电阻」（总阻 5 Ω，总电流 2.4 A ≤ 2.5 A，单台功率 8.64 W）或「串联 + 0 Ω 限流电阻」（总电流 1.0 A，单台功率 6.0 W）。</p>}
-      </div>}
-      <dl className="ruins-readings">
-        <div><dt>总电流 (上限 2.5A)</dt><dd>{result.totalCurrent.toFixed(2)} A</dd></div>
-        <div><dt>单台设备功率</dt><dd>{result.blown ? '0.00 W' : `${result.loadPower.toFixed(2)} W`}</dd></div>
-        <div><dt>保险丝状态</dt><dd>{result.blown ? '过流熔断' : result.powerOk ? '安全达标' : '功率偏低'}</dd></div>
-      </dl>
       <p className="device-message" role="status">
-        {result.solved ? '配电回路安全达标！点击「记录配电结果」获取 +1 科技点。' : result.blown ? '总电流超过 2.5 A，保险丝已熔断！请增加限流电阻或调整拓扑。' : '单台设备功率不足 4.0 W，请减小限流电阻。'}
+        {solved ? '两路负载均达到 4.0 W 以上且未超 2.50 A 保险丝！点击「记录配电结果」获取 +1 科技点。'
+          : tripped ? `保险丝已熔断（触发电流 ${wiring.trip!.toFixed(2)} A > 2.50 A）！请串联限流电阻或改用串联方案，然后点「复位保护」。`
+            : '请把 12V母线、开关、主炉温控、冷却风机（以及可选的 2 Ω 限流电阻）拖到电路板上接线并合上开关。'}
       </p>
+      <CircuitBoard wiring={wiring} change={change} mode="distribution" />
     </div>
   )
 }

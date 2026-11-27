@@ -95,11 +95,25 @@ test('completes the entire Chemistry Branch and Geothermal Foundry offline with 
   await page.getByLabel('冷却速率').selectOption('10')
   await button(page, '记录退火结果').click()
 
-  // P4-2: Power distribution
+  // P4-2: Interactive drag-and-wire power distribution (parallel + 2 ohm limiter resistor)
   await walkTestId(page, 'foundry-location', '稳压配电盘')
   await page.keyboard.press('e')
-  await page.getByLabel('连接拓扑').selectOption('parallel')
-  await page.getByLabel('母线限流电阻').selectOption('2')
+  for (const name of ['12V母线', '开关', '限流电阻', '主炉温控', '冷却风机']) {
+    await button(page, name).press('Enter')
+    await button(page, `放置${name}`).press('Enter')
+  }
+  async function wire(a: string, b: string) {
+    await button(page, a).click()
+    await button(page, b).click()
+  }
+  await wire('12V母线正极', '开关左端')
+  await wire('开关右端', '限流电阻左端')
+  await wire('限流电阻右端', '主炉温控左端')
+  await wire('限流电阻右端', '冷却风机左端')
+  await wire('主炉温控右端', '12V母线负极')
+  await wire('冷却风机右端', '12V母线负极')
+  await button(page, '合上开关').click()
+  await expect(page.getByText('2.00 A')).toBeVisible()
   await button(page, '记录配电结果').click()
 
   // Earned 8 tech points across C (6) + P4 (2)

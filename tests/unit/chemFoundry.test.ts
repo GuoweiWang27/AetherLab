@@ -9,6 +9,7 @@ import {
   evaluateDistribution,
   evaluateTitration,
 } from '../../src/adventure/chemPuzzles'
+import { measureDistribution, protectDistribution } from '../../src/adventure/ruinsState'
 
 describe('chemistry branch puzzle models', () => {
   it('verifies three-phase density separation requires settling and correct layers', () => {
@@ -63,5 +64,35 @@ describe('geothermal foundry physics models', () => {
     expect(evaluateDistribution('parallel', 0).blown).toBe(true)
     expect(evaluateDistribution('parallel', 2).solved).toBe(true)
     expect(evaluateDistribution('series', 0).solved).toBe(true)
+  })
+
+  it('solves real drag-and-wire distribution circuits with 2.5A fuse protection', () => {
+    const rawParallel = protectDistribution({
+      layout: { busSource: { x: 20, y: 30 }, switch: { x: 40, y: 30 }, furnaceCtrl: { x: 70, y: 30 }, coolingFan: { x: 70, y: 70 } },
+      wires: [
+        ['busSource:0', 'switch:0'],
+        ['switch:1', 'furnaceCtrl:0'], ['switch:1', 'coolingFan:0'],
+        ['furnaceCtrl:1', 'busSource:1'], ['coolingFan:1', 'busSource:1'],
+      ],
+      closed: true,
+      trip: null,
+    })
+    expect(rawParallel.trip).toBeCloseTo(3.0, 2)
+
+    const limitedParallel = protectDistribution({
+      layout: { busSource: { x: 20, y: 30 }, switch: { x: 35, y: 30 }, resistor: { x: 52, y: 30 }, furnaceCtrl: { x: 75, y: 30 }, coolingFan: { x: 75, y: 70 } },
+      wires: [
+        ['busSource:0', 'switch:0'], ['switch:1', 'resistor:0'],
+        ['resistor:1', 'furnaceCtrl:0'], ['resistor:1', 'coolingFan:0'],
+        ['furnaceCtrl:1', 'busSource:1'], ['coolingFan:1', 'busSource:1'],
+      ],
+      closed: true,
+      trip: null,
+    })
+    expect(limitedParallel.trip).toBeNull()
+    const reading = measureDistribution(limitedParallel)
+    expect(reading.current).toBeCloseTo(2.0, 2)
+    expect(reading.furnacePower).toBeCloseTo(6.0, 2)
+    expect(reading.fanPower).toBeCloseTo(6.0, 2)
   })
 })

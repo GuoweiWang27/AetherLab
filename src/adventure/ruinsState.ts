@@ -14,6 +14,10 @@ export const parts = {
   collector: { name: '回收器', terminals: ['左端', '右端'] },
   waterPump: { name: '水泵电机', terminals: ['左端', '右端'] },
   charger: { name: '核心充能器', terminals: ['左端', '右端'] },
+  busSource: { name: '12V母线', terminals: ['正极', '负极'] },
+  furnaceCtrl: { name: '主炉温控', terminals: ['左端', '右端'] },
+  coolingFan: { name: '冷却风机', terminals: ['左端', '右端'] },
+  resistor: { name: '限流电阻', terminals: ['左端', '右端'] },
 } as const
 export type Part = keyof typeof parts
 export const partIds = Object.keys(parts) as Part[]
@@ -62,11 +66,11 @@ export function readRuins(): RuinsSave {
   }
 }
 
-function readWiring(wiring: Wiring | undefined): Wiring | undefined {
+export function readWiring(wiring: Wiring | undefined, maxTrip = 6): Wiring | undefined {
   if (!wiring?.layout || typeof wiring.layout !== 'object' || Array.isArray(wiring.layout) ||
     typeof wiring.closed !== 'boolean' || !Array.isArray(wiring.wires) ||
     wiring.wires.length > terminalIds.length * (terminalIds.length - 1) / 2 ||
-    !(wiring.trip === null || Number.isFinite(wiring.trip) && wiring.trip > 0.8 && wiring.trip <= 6)) return
+    !(wiring.trip === null || Number.isFinite(wiring.trip) && wiring.trip > 0.8 && wiring.trip <= maxTrip)) return
   const layout: Wiring['layout'] = {}
   for (const id of partIds) {
     const point = wiring.layout[id]
@@ -78,7 +82,7 @@ function readWiring(wiring: Wiring | undefined): Wiring | undefined {
   if (wiring.wires.some((wire) => !Array.isArray(wire) || wire.length !== 2 ||
     wire[0] === wire[1] || !valid.has(wire[0]) || !valid.has(wire[1]))) return
   if (new Set(wiring.wires.map(([a, b]) => a < b ? `${a}-${b}` : `${b}-${a}`)).size !== wiring.wires.length) return
-  return protect({ ...wiring, layout })
+  return maxTrip > 6 ? protectDistribution({ ...wiring, layout }) : protect({ ...wiring, layout })
 }
 
 export function saveRuins(value: RuinsSave) {
@@ -109,4 +113,30 @@ export function measure(wiring: Wiring, enabled = wiring.trip === null, loadOn =
 export function protect(wiring: Wiring) {
   const current = measure(wiring).current
   return wiring.trip === null && current > 0.8 ? { ...wiring, trip: current } : wiring
+}
+
+export const distributionFuseLimit = 2.5
+
+export function measureDistribution(wiring: Wiring, enabled = wiring.trip === null) {
+  const wires = [...wiring.wires]
+  if (wiring.layout.copper) wires.push(['copper:0', 'copper:1'])
+  if (wiring.layout.switch && wiring.closed) wires.push(['switch:0', 'switch:1'])
+  const [furnaceCtrl, coolingFan, resistor, source] = solveCircuit(terminalIds, wires, [
+    { a: 'furnaceCtrl:0', b: 'furnaceCtrl:1', ohms: 6 },
+    { a: 'coolingFan:0', b: 'coolingFan:1', ohms: 6 },
+    { a: 'resistor:0', b: 'resistor:1', ohms: 2 },
+    ...(enabled && wiring.layout.busSource ? [{ a: 'busSource:0', b: 'busSource:1', ohms: 1, emf: 12 }] : []),
+  ])
+  return {
+    voltage: source?.volts ?? 0,
+    current: Math.abs(source?.amps ?? 0),
+    furnacePower: furnaceCtrl?.watts ?? 0,
+    fanPower: coolingFan?.watts ?? 0,
+    resistorPower: resistor?.watts ?? 0,
+  }
+}
+
+export function protectDistribution(wiring: Wiring) {
+  const current = measureDistribution(wiring).current
+  return wiring.trip === null && current > distributionFuseLimit ? { ...wiring, trip: current } : wiring
 }
