@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { getBiomeAt, homeBuildings, repairablePois, worldPois } from '../../src/adventure/openWorldData'
+import { compassDirection, computeOpenWorldQuests } from '../../src/adventure/openWorldQuests'
 import { buildHomeFacility, canBuildHome, newOpenWorld, openWorldTechStats, revealFog } from '../../src/adventure/openWorldState'
 
 describe('open-world exploration model', () => {
@@ -40,5 +41,17 @@ describe('open-world exploration model', () => {
     expect(built.buildings).toContain(distillId)
     expect(built.inventory.salt).toBe(0)
     expect(openWorldTechStats(built).available).toBe(0)
+  })
+
+  it('computes overall progress and five quest branch trackers with compass directions', () => {
+    const q = computeOpenWorldQuests({ ...newOpenWorld, repaired: ['m-linear', 'p-dist'] })
+    expect(q.branches).toHaveLength(5)
+    expect(q.repairedCount).toBe(2)
+    expect(q.overallPercent).toBeGreaterThan(0)
+    const math = q.branches.find((b) => b.id === 'math')!
+    expect(math.completed).toBe(1)
+    expect(math.nextTarget).not.toBeNull()
+    expect(compassDirection(1200, 900, 1200, 400).dir).toBe('北')
+    expect(compassDirection(1200, 900, 1800, 900).dir).toBe('东')
   })
 })

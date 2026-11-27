@@ -336,13 +336,122 @@
 .chem-region { background: radial-gradient(ellipse at 55% 15%, #15362e, transparent 70%), #0b1918; }
 .foundry-region { background: radial-gradient(ellipse at 55% 15%, #3a201f, transparent 70%), #181013; }
 .openworld { background: radial-gradient(ellipse at 50% 10%, #172f3c, transparent 70%), #0b141c; }
+.ow-stage { position: relative; }
 .openworld-canvas {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 800 / 440;
-  background: #0a141d;
-  cursor: crosshair;
+  aspect-ratio: 960 / 520;
+  background: #0c1b29;
+  cursor: grab;
+  touch-action: none;
+}
+.openworld-canvas:active { cursor: grabbing; }
+.ow-quest-hud {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  width: min(272px, calc(100% - 180px));
+  padding: 10px 12px;
+  border: 1px solid #4d6d7c99;
+  border-radius: 10px;
+  background: #0b1824cc;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px #040a1180;
+  color: #e6f2f3;
+  z-index: 3;
+}
+.ow-quest-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ow-quest-head > div { flex: 1; min-width: 0; }
+.ow-quest-head strong { font-size: 13px; color: #f4d8a3; }
+.ow-progress-track {
+  height: 6px;
+  margin-top: 5px;
+  border-radius: 99px;
+  background: #1d3342;
+  overflow: hidden;
+}
+.ow-progress-track span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #5ec9d6, #84f2c3);
+  transition: width 200ms ease;
+}
+.ow-branch-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+.valley button.ow-branch-item {
+  display: grid;
+  gap: 4px;
+  min-height: 0;
+  padding: 6px 8px;
+  border: 1px solid #354f5e;
+  border-radius: 7px;
+  background: #132533cc;
+  text-align: left;
+  font-size: 12px;
+}
+.valley button.ow-branch-item[data-tracked="true"] {
+  border-color: #84e5d6;
+  background: #1b3845e6;
+}
+.valley button.ow-branch-item[data-done="true"] { opacity: 0.72; }
+.ow-branch-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.ow-branch-row span { display: inline-flex; align-items: center; gap: 5px; }
+.ow-branch-row i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.ow-branch-row small { color: #9ab3bf; font-size: 11px; }
+.ow-branch-row b { font-variant-numeric: tabular-nums; color: #f0d39d; }
+.ow-branch-bar {
+  height: 4px;
+  border-radius: 99px;
+  background: #1c313f;
+  overflow: hidden;
+}
+.ow-branch-bar span { display: block; height: 100%; }
+.ow-next-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid #324a58;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #b8cfd8;
+}
+.ow-next-hint strong { color: #f5e2ba; }
+.valley button.ow-minimap-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-height: 0;
+  padding: 5px;
+  border: 1px solid #4e6e7d;
+  border-radius: 9px;
+  background: #0a1520d9;
+  backdrop-filter: blur(6px);
+  z-index: 3;
+}
+.ow-minimap-btn canvas { display: block; border-radius: 5px; }
+.ow-minimap-btn span { font-size: 10.5px; color: #b7ced7; }
+@media (max-width: 720px) {
+  .ow-quest-hud { position: static; width: 100%; border-radius: 0; border-inline: 0; }
+  .valley button.ow-minimap-btn { top: 8px; right: 8px; transform: scale(0.82); transform-origin: top right; }
 }
 .home-inventory-bar {
   display: flex;

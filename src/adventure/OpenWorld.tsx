@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Compass, FlaskConical, Hammer, Map as MapIcon, ScrollText, Sparkles, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronDown, ChevronUp, Compass, FlaskConical, Hammer, Map as MapIcon, Navigation, ScrollText, Sparkles, X } from 'lucide-react'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import packageInfo from '../../package.json' with { type: 'json' }
 import { SimulationClock } from '../engine/clock'
@@ -22,13 +22,11 @@ import {
   RecurrenceBench,
   ShortestPathBench,
 } from './MathBenches'
+import { OpenWorld3DScene, paintMinimapOverlay } from './OpenWorld3D'
 import {
   biomeInfo,
-  fogCols,
-  fogRows,
   getBiomeAt,
   homeBuildings,
-  repairablePois,
   resourceMeta,
   resourceNodes,
   worldHeight,
@@ -37,6 +35,8 @@ import {
 } from './openWorldData'
 import type { ResourceNode, WorldPoi } from './openWorldData'
 import { OpenWorldMapDialog } from './OpenWorldMapDialog'
+import { compassDirection, computeOpenWorldQuests } from './openWorldQuests'
+import type { QuestBranchId } from './openWorldQuests'
 import { renderOpenWorld } from './openWorldRenderer'
 import {
   buildHomeFacility,
@@ -57,19 +57,23 @@ import { cool, initialSample, stepSample, warm } from './thermostat'
 import { TransportBench } from './TransportBench'
 import { WaterBench } from './WaterBench'
 
-const viewW = 800
-const viewH = 440
+const viewW = 960
+const viewH = 520
 
 export function OpenWorld({ onLab }: { onLab: () => void }) {
   const [save, setSave] = useState(readOpenWorld)
   const saveRef = useRef(save)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const minimapRef = useRef<HTMLCanvasElement>(null)
   const workbenchRef = useRef<HTMLDivElement>(null)
   const loreDialogRef = useRef<HTMLDialogElement>(null)
 
   const posRef = useRef({ x: save.x, y: save.y })
-  const facingRef = useRef({ x: 0, y: 1 })
+  const facingAngleRef = useRef(0)
   const stepPhaseRef = useRef(0)
+  const cameraYawRef = useRef(0)
+  const cameraDistRef = useRef(18.5)
+  const dragCamRef = useRef<{ pointer: number; lastX: number } | null>(null)
   const keysRef = useRef(new Set<string>())
   const padRef = useRef({ x: 0, y: 0 })
 
@@ -78,9 +82,10 @@ export function OpenWorld({ onLab }: { onLab: () => void }) {
   const [lorePoi, setLorePoi] = useState<WorldPoi | null>(null)
   const [homeOpen, setHomeOpen] = useState(false)
   const [mapOpen, setMapOpen] = useState(false)
-  const [toast, setToast] = useState('自由漫游模式：WASD / 方向键任意探索四方生态，Shift 加速，靠近地标按 E 交互。')
+  const [trackerOpen, setTrackerOpen] = useState(true)
+  const [trackedBranch, setTrackedBranch] = useState<QuestBranchId | null>('home')
+  const [toast, setToast] = useState('3D 开放世界：WASD 漫游 · 鼠标拖动旋转视角 · 滚轮缩放 · 左侧可随时切换追踪五大支线。')
 
-  // State for ruins-style inline circuit benches (light & heat)
   const [lightStable, setLightStable] = useState(false)
   const [sample, setSample] = useState(initialSample)
   const sampleRef = useRef(initialSample)
@@ -93,12 +98,11 @@ export function OpenWorld({ onLab }: { onLab: () => void }) {
     saveOpenWorld(next)
   }
 
-  // Find closest interactable POI or resource node
   const nearby = useMemo(() => {
     let bestPoi: { poi: WorldPoi; dist: number } | null = null
     for (const poi of worldPois) {
       const dist = Math.hypot(poi.x - playerPos.x, poi.y - playerPos.y)
-      const range = poi.kind === 'home' ? 76 : 56
+      const range = poi.kind === 'home' ? 80 : 60
       if (dist <= range && (!bestPoi || dist < bestPoi.dist)) bestPoi = { poi, dist }
     }
     if (bestPoi) return { type: 'poi' as const, item: bestPoi.poi }
@@ -107,7 +111,7 @@ export function OpenWorld({ onLab }: { onLab: () => void }) {
     for (const node of resourceNodes) {
       if (save.harvested.includes(node.id)) continue
       const dist = Math.hypot(node.x - playerPos.x, node.y - playerPos.y)
-      if (dist <= 46 && (!bestRes || dist < bestRes.dist)) bestRes = { node, dist }
+      if (dist <= 50 && (!bestRes || dist < bestRes.dist)) bestRes = { node, dist }
     }
     if (bestRes) return { type: 'resource' as const, item: bestRes.node }
     return null
@@ -116,7 +120,14 @@ export function OpenWorld({ onLab }: { onLab: () => void }) {
   const nearbyId = nearby ? nearby.item.id : null
   const biome = getBiomeAt(playerPos.x, playerPos.y)
   const tech = useMemo(() => openWorldTechStats(save), [save])
-  const explorePct = Math.round((save.explored.length / (fogCols * fogRows)) * 100)
+  const quests = useMemo(() => computeOpenWorldQuests({ ...save, x: playerPos.x, y: playerPos.y }), [save, playerPos])
+
+  const activeBranchInfo = trackedBranch ? quests.branches.find((b) => b.id === trackedBranch) ?? null : null
+  const trackedTarget = activeBranchInfo?.nextTarget
+    ? { x: activeBranchInfo.nextTarget.x, y: activeBranchInfo.nextTarget.y, color: activeBranchInfo.color }
+    : null
+  const trackedRef = useRef(trackedTarget)
+  useEffect(() => { trackedRef.current = trackedTarget }, [trackedTarget])
 
   const activeWiring = activePoi ? getPoiWiring(save, activePoi.id) : getPoiWiring(save, 'r-light')
   const lightPower = useMemo(() => (activePoi?.kind === 'light' ? measure(activeWiring).power : 0), [activePoi?.kind, activeWiring])
@@ -180,10 +191,7 @@ export function OpenWorld({ onLab }: { onLab: () => void }) {
 
   function updatePoiWiring(poiId: string, next: Wiring) {
     if (poiId === 'r-light') setLightStable(false)
-    commit({
-      ...saveRef.current,
-      wirings: { ...saveRef.current.wirings, [poiId]: next },
-    })
+    commit({ ...saveRef.current, wirings: { ...saveRef.current.wirings, [poiId]: next } })
   }
 
   function interact() {
@@ -198,20 +206,14 @@ export function OpenWorld({ onLab }: { onLab: () => void }) {
         x: posRef.current.x,
         y: posRef.current.y,
         harvested: [...saveRef.current.harvested, node.id],
-        inventory: {
-          ...saveRef.current.inventory,
-          [node.resource]: saveRef.current.inventory[node.resource] + 1,
-        },
+        inventory: { ...saveRef.current.inventory, [node.resource]: saveRef.current.inventory[node.resource] + 1 },
       }
       commit(next)
       setToast(`采集到 ${meta.name} ×1（背包现有 ${next.inventory[node.resource]} 份）。可带回自宅建造设施！`)
       return
     }
     const poi = nearby.item
-    if (poi.kind === 'home') {
-      setHomeOpen(true)
-      return
-    }
+    if (poi.kind === 'home') { setHomeOpen(true); return }
     if (poi.kind === 'lore') {
       if (!saveRef.current.loreRead.includes(poi.id)) {
         commit({ ...saveRef.current, loreRead: [...saveRef.current.loreRead, poi.id] })
@@ -225,22 +227,14 @@ export function OpenWorld({ onLab }: { onLab: () => void }) {
     setActivePoi(poi)
   }
 
-  // Keyboard bindings
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (modal || event.altKey || event.ctrlKey || event.metaKey) return
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight'].includes(event.code)) {
       event.preventDefault()
       keysRef.current.add(event.code)
     }
-    if (event.code === 'KeyE' && !event.repeat) {
-      event.preventDefault()
-      interact()
-    }
-    if (event.code === 'KeyM' && !event.repeat) {
-      event.preventDefault()
-      keysRef.current.clear()
-      setMapOpen(true)
-    }
+    if (event.code === 'KeyE' && !event.repeat) { event.preventDefault(); interact() }
+    if (event.code === 'KeyM' && !event.repeat) { event.preventDefault(); keysRef.current.clear(); setMapOpen(true) }
   })
 
   useEffect(() => {
@@ -257,8 +251,22 @@ export function OpenWorld({ onLab }: { onLab: () => void }) {
     }
   }, [])
 
-  // Main 60fps open-world movement & Canvas render loop
+  // Main 3D WebGL (with 2D fallback) loop
+  const modalRef = useRef(modal)
+  const nearbyIdRef = useRef(nearbyId)
+  useEffect(() => { modalRef.current = modal }, [modal])
+  useEffect(() => { nearbyIdRef.current = nearbyId }, [nearbyId])
+
   useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    let scene3d: OpenWorld3DScene | null = null
+    try {
+      scene3d = new OpenWorld3DScene(canvas, viewW, viewH)
+    } catch {
+      scene3d = null
+    }
+
     let frame = 0
     let prev = performance.now()
     let lastSaveTime = prev
@@ -267,29 +275,33 @@ export function OpenWorld({ onLab }: { onLab: () => void }) {
       const dt = Math.min(0.05, (now - prev) / 1000)
       prev = now
 
-      let dx = padRef.current.x
-      let dy = padRef.current.y
-      if (!modal) {
-        if (keysRef.current.has('KeyA') || keysRef.current.has('ArrowLeft')) dx -= 1
-        if (keysRef.current.has('KeyD') || keysRef.current.has('ArrowRight')) dx += 1
-        if (keysRef.current.has('KeyW') || keysRef.current.has('ArrowUp')) dy -= 1
-        if (keysRef.current.has('KeyS') || keysRef.current.has('ArrowDown')) dy += 1
+      let ix = padRef.current.x
+      let iy = padRef.current.y
+      if (!modalRef.current) {
+        if (keysRef.current.has('KeyA') || keysRef.current.has('ArrowLeft')) ix -= 1
+        if (keysRef.current.has('KeyD') || keysRef.current.has('ArrowRight')) ix += 1
+        if (keysRef.current.has('KeyW') || keysRef.current.has('ArrowUp')) iy -= 1
+        if (keysRef.current.has('KeyS') || keysRef.current.has('ArrowDown')) iy += 1
       } else {
-        dx = 0
-        dy = 0
+        ix = 0
+        iy = 0
       }
 
-      const walking = dx !== 0 || dy !== 0
+      const walking = ix !== 0 || iy !== 0
       if (walking) {
-        const len = Math.hypot(dx, dy)
-        const nx = dx / len
-        const ny = dy / len
-        const sprint = keysRef.current.has('ShiftLeft') || keysRef.current.has('ShiftRight') ? 1.6 : 1
-        const speed = 215 * sprint
-        const nextX = Math.max(40, Math.min(worldWidth - 40, posRef.current.x + nx * speed * dt))
-        const nextY = Math.max(40, Math.min(worldHeight - 40, posRef.current.y + ny * speed * dt))
+        const len = Math.hypot(ix, iy)
+        const lx = ix / len
+        const ly = iy / len
+        // Align movement with camera orbit yaw
+        const yaw = scene3d ? cameraYawRef.current : 0
+        const wxDir = lx * Math.cos(yaw) + ly * Math.sin(yaw)
+        const wyDir = -lx * Math.sin(yaw) + ly * Math.cos(yaw)
+        const sprint = keysRef.current.has('ShiftLeft') || keysRef.current.has('ShiftRight') ? 1.65 : 1
+        const speed = 220 * sprint
+        const nextX = Math.max(40, Math.min(worldWidth - 40, posRef.current.x + wxDir * speed * dt))
+        const nextY = Math.max(40, Math.min(worldHeight - 40, posRef.current.y + wyDir * speed * dt))
         posRef.current = { x: nextX, y: nextY }
-        facingRef.current = { x: nx, y: ny }
+        facingAngleRef.current = Math.atan2(wxDir, wyDir)
         stepPhaseRef.current += dt
 
         const revealed = revealFog(saveRef.current.explored, nextX, nextY, 250)
@@ -305,26 +317,49 @@ export function OpenWorld({ onLab }: { onLab: () => void }) {
         setPlayerPos({ x: Math.round(nextX), y: Math.round(nextY) })
       }
 
-      const ctx = canvasRef.current?.getContext('2d')
-      if (ctx) {
-        renderOpenWorld(ctx, viewW, viewH, {
+      if (scene3d) {
+        scene3d.render(dt, {
           playerX: posRef.current.x,
           playerY: posRef.current.y,
-          facingX: facingRef.current.x,
-          facingY: facingRef.current.y,
+          facingAngle: facingAngleRef.current,
           walking,
           stepPhase: stepPhaseRef.current,
+          cameraYaw: cameraYawRef.current,
+          cameraDist: cameraDistRef.current,
           save: saveRef.current,
-          nearbyId,
+          nearbyId: nearbyIdRef.current,
+          trackedTarget: trackedRef.current,
         })
+      } else {
+        const ctx = canvas?.getContext('2d')
+        if (ctx) {
+          renderOpenWorld(ctx, viewW, viewH, {
+            playerX: posRef.current.x,
+            playerY: posRef.current.y,
+            facingX: Math.sin(facingAngleRef.current),
+            facingY: Math.cos(facingAngleRef.current),
+            walking,
+            stepPhase: stepPhaseRef.current,
+            save: saveRef.current,
+            nearbyId: nearbyIdRef.current,
+          })
+        }
+      }
+
+      const mmCtx = minimapRef.current?.getContext('2d')
+      if (mmCtx) {
+        paintMinimapOverlay(mmCtx, 148, 111, posRef.current.x, posRef.current.y, saveRef.current, trackedRef.current)
       }
 
       frame = requestAnimationFrame(loop)
     }
 
     frame = requestAnimationFrame(loop)
-    return () => cancelAnimationFrame(frame)
-  }, [modal, nearbyId])
+    return () => {
+      cancelAnimationFrame(frame)
+      scene3d?.dispose()
+    }
+  }, [])
 
   function teleport(x: number, y: number, label: string) {
     posRef.current = { x, y }
@@ -359,19 +394,21 @@ export function OpenWorld({ onLab }: { onLab: () => void }) {
     padRef.current = { x: dx, y: dy }
   }
 
-  function stopPad() {
-    padRef.current = { x: 0, y: 0 }
-  }
+  function stopPad() { padRef.current = { x: 0, y: 0 } }
+
+  const trackedCompass = activeBranchInfo?.nextTarget
+    ? compassDirection(playerPos.x, playerPos.y, activeBranchInfo.nextTarget.x, activeBranchInfo.nextTarget.y)
+    : null
 
   return (
     <main className="valley openworld" aria-labelledby="ow-title">
       <header className="valley-header">
         <div className="valley-brand">
           <span><Compass /></span>
-          <div><strong>AetherLab</strong><small>开放世界探索 · v{packageInfo.version}</small></div>
+          <div><strong>AetherLab</strong><small>3D 开放世界探索 · v{packageInfo.version}</small></div>
         </div>
         <div className="valley-nav">
-          <span className="adventure-badge" data-testid="ow-progress">探索 {explorePct}% · 修复 {save.repaired.length}/{repairablePois.length}</span>
+          <span className="adventure-badge" data-testid="ow-progress">总进度 {quests.overallPercent}% · 修复 {quests.repairedCount}/{quests.repairedTotal}</span>
           <button type="button" className={tech.available > 0 ? 'tech-ready-btn' : undefined} onClick={() => setHomeOpen(true)}>
             <Hammer /> 自宅工坊 ({tech.available} 科技点)
           </button>
@@ -385,7 +422,7 @@ export function OpenWorld({ onLab }: { onLab: () => void }) {
       <div className="valley-content">
         <div className="valley-heading">
           <div>
-            <span className="valley-kicker">自由漫游 · 无强制主线</span>
+            <span className="valley-kicker">3D 开放世界 · 自由漫游与大支线</span>
             <h1 id="ow-title">{biomeInfo[biome].name}</h1>
           </div>
           <div className="valley-location" data-testid="ow-location">
@@ -394,7 +431,7 @@ export function OpenWorld({ onLab }: { onLab: () => void }) {
           </div>
         </div>
 
-        <div className="valley-scene">
+        <div className="valley-scene ow-stage">
           <canvas
             ref={canvasRef}
             className="openworld-canvas"
@@ -402,14 +439,81 @@ export function OpenWorld({ onLab }: { onLab: () => void }) {
             height={viewH}
             role="img"
             aria-label="以太河谷俯视角开放世界地图"
-            onClick={(e) => {
-              const box = e.currentTarget.getBoundingClientRect()
-              const cx = (e.clientX - box.left) * (viewW / box.width)
-              const cy = (e.clientY - box.top) * (viewH / box.height)
-              // Click top-right minimap to open full map
-              if (cx >= viewW - 160 && cy <= 128) setMapOpen(true)
+            onPointerDown={(e) => {
+              if (modal) return
+              e.currentTarget.setPointerCapture(e.pointerId)
+              dragCamRef.current = { pointer: e.pointerId, lastX: e.clientX }
+            }}
+            onPointerMove={(e) => {
+              const drag = dragCamRef.current
+              if (!drag || drag.pointer !== e.pointerId) return
+              const delta = e.clientX - drag.lastX
+              drag.lastX = e.clientX
+              cameraYawRef.current -= delta * 0.008
+            }}
+            onPointerUp={(e) => {
+              if (dragCamRef.current?.pointer === e.pointerId) dragCamRef.current = null
+            }}
+            onPointerCancel={() => { dragCamRef.current = null }}
+            onWheel={(e) => {
+              cameraDistRef.current = Math.max(11, Math.min(30, cameraDistRef.current + e.deltaY * 0.015))
             }}
           />
+
+          {/* Top-left glassmorphism Quest & Overall Progress HUD */}
+          <aside className="ow-quest-hud" aria-label="探索进度与大支线">
+            <div className="ow-quest-head">
+              <div>
+                <strong>世界进度 {quests.overallPercent}%</strong>
+                <div className="ow-progress-track"><span style={{ width: `${quests.overallPercent}%` }} /></div>
+              </div>
+              <button type="button" className="valley-icon" aria-label={trackerOpen ? '收起支线面板' : '展开支线面板'} onClick={() => setTrackerOpen(!trackerOpen)}>
+                {trackerOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+              </button>
+            </div>
+            {trackerOpen && (
+              <>
+                <div className="ow-branch-list">
+                  {quests.branches.map((branch) => {
+                    const active = trackedBranch === branch.id
+                    return (
+                      <button
+                        key={branch.id}
+                        type="button"
+                        className="ow-branch-item"
+                        data-tracked={active}
+                        data-done={branch.done}
+                        onClick={() => setTrackedBranch(active ? null : branch.id)}
+                      >
+                        <div className="ow-branch-row">
+                          <span><i style={{ background: branch.color }} /> {branch.title} <small>({branch.direction})</small></span>
+                          <b>{branch.completed}/{branch.total}</b>
+                        </div>
+                        <div className="ow-branch-bar"><span style={{ width: `${(branch.completed / branch.total) * 100}%`, background: branch.color }} /></div>
+                      </button>
+                    )
+                  })}
+                </div>
+                {activeBranchInfo?.nextTarget && trackedCompass ? (
+                  <div className="ow-next-hint">
+                    <Navigation size={13} style={{ color: activeBranchInfo.color, flexShrink: 0 }} />
+                    <span>当前指引：<strong>{activeBranchInfo.nextTarget.name}</strong> · {trackedCompass.dir} {trackedCompass.dist}m</span>
+                  </div>
+                ) : (
+                  <div className="ow-next-hint">
+                    <span>{trackedBranch ? '该支线已全部完成！可切换其他支线或自由探索。' : '已关闭指引（自由漫游模式），点击上方任意支线可开启方向罗盘。'}</span>
+                  </div>
+                )}
+              </>
+            )}
+          </aside>
+
+          {/* Top-right 2D Minimap Overlay */}
+          <button type="button" className="ow-minimap-btn" aria-label="打开全景迷雾地图" title="点击打开全景地图 (M)" onClick={() => setMapOpen(true)}>
+            <canvas ref={minimapRef} width={148} height={111} />
+            <span>探索 {quests.explorePercent}% · 点开全图</span>
+          </button>
+
           <div className="valley-controls" aria-label="开放世界控制">
             <div className="ow-dpad">
               <button type="button" aria-label="向西移动" onPointerDown={(e) => startPad(e, -1, 0)} onPointerUp={stopPad} onPointerCancel={stopPad} onLostPointerCapture={stopPad}><ArrowLeft /></button>
@@ -430,24 +534,20 @@ export function OpenWorld({ onLab }: { onLab: () => void }) {
             {nearby?.type === 'poi' && <p style={{ marginTop: 4 }}>{nearby.item.subtitle}</p>}
           </section>
           <section className="valley-pack">
-            <span className="valley-kicker">自宅与背包</span>
-            <p>
-              已建自宅设施 <b>{save.buildings.length}/{homeBuildings.length}</b> · 可用科技点 <b>{tech.available}</b>
-            </p>
+            <span className="valley-kicker">自宅与操控</span>
+            <p>已建自宅设施 <b>{save.buildings.length}/{homeBuildings.length}</b> · 可用科技点 <b>{tech.available}</b></p>
             <div className="valley-keys">
-              <kbd>WASD</kbd> 四向漫游 · <kbd>Shift</kbd> 疾跑 · <kbd>M</kbd> 全景地图
+              <kbd>WASD</kbd> 移动 · <kbd>Shift</kbd> 疾跑 · 拖动旋转3D视角 · 滚轮缩放
             </div>
           </section>
         </div>
 
-        {/* Inline station workbench for all non-dialog stations */}
         {activePoi && activePoi.kind !== 'separator' && activePoi.kind !== 'smelter' && (
           <div className="ruins-workbench" ref={workbenchRef} tabIndex={-1}>
             <div className="ruins-board-header">
               <h2><Sparkles /> {activePoi.name}</h2>
               <button type="button" onClick={() => setActivePoi(null)}>关闭装置</button>
             </div>
-
             {activePoi.kind === 'light' && (
               <>
                 <div className="ruins-tools">
@@ -458,7 +558,6 @@ export function OpenWorld({ onLab }: { onLab: () => void }) {
                 <CircuitBoard wiring={activeWiring} change={(next) => updatePoiWiring(activePoi.id, next)} stable={lightStable} mode="light" />
               </>
             )}
-
             {activePoi.kind === 'heat' && (
               <>
                 <div className="ruins-tools">
@@ -471,24 +570,11 @@ export function OpenWorld({ onLab }: { onLab: () => void }) {
                 <CircuitBoard wiring={activeWiring} change={(next) => updatePoiWiring(activePoi.id, next)} mode="heat" loadOn={sample.demand} />
               </>
             )}
-
-            {activePoi.kind === 'transport' && (
-              <TransportBench wiring={activeWiring} change={(next) => updatePoiWiring(activePoi.id, next)}
-                completed={save.repaired.includes(activePoi.id)} record={() => markRepaired(activePoi)} />
-            )}
-            {activePoi.kind === 'water' && (
-              <WaterBench wiring={activeWiring} change={(next) => updatePoiWiring(activePoi.id, next)}
-                completed={save.repaired.includes(activePoi.id)} record={() => markRepaired(activePoi)} />
-            )}
-            {activePoi.kind === 'pulse' && (
-              <PulseBench wiring={activeWiring} change={(next) => updatePoiWiring(activePoi.id, next)}
-                completed={save.repaired.includes(activePoi.id)} record={() => markRepaired(activePoi)} />
-            )}
+            {activePoi.kind === 'transport' && <TransportBench wiring={activeWiring} change={(next) => updatePoiWiring(activePoi.id, next)} completed={save.repaired.includes(activePoi.id)} record={() => markRepaired(activePoi)} />}
+            {activePoi.kind === 'water' && <WaterBench wiring={activeWiring} change={(next) => updatePoiWiring(activePoi.id, next)} completed={save.repaired.includes(activePoi.id)} record={() => markRepaired(activePoi)} />}
+            {activePoi.kind === 'pulse' && <PulseBench wiring={activeWiring} change={(next) => updatePoiWiring(activePoi.id, next)} completed={save.repaired.includes(activePoi.id)} record={() => markRepaired(activePoi)} />}
             {activePoi.kind === 'anneal' && <AnnealingBench completed={save.repaired.includes(activePoi.id)} record={() => markRepaired(activePoi)} />}
-            {activePoi.kind === 'distribution' && (
-              <DistributionBench wiring={activeWiring} change={(next) => updatePoiWiring(activePoi.id, next)}
-                completed={save.repaired.includes(activePoi.id)} record={() => markRepaired(activePoi)} />
-            )}
+            {activePoi.kind === 'distribution' && <DistributionBench wiring={activeWiring} change={(next) => updatePoiWiring(activePoi.id, next)} completed={save.repaired.includes(activePoi.id)} record={() => markRepaired(activePoi)} />}
             {activePoi.kind === 'linear' && <LinearCalibrationBench completed={save.repaired.includes(activePoi.id)} record={() => markRepaired(activePoi)} />}
             {activePoi.kind === 'wave' && <HarmonicWaveBench completed={save.repaired.includes(activePoi.id)} record={() => markRepaired(activePoi)} />}
             {activePoi.kind === 'gates' && <LogicGateBench completed={save.repaired.includes(activePoi.id)} record={() => markRepaired(activePoi)} />}
@@ -505,35 +591,21 @@ export function OpenWorld({ onLab }: { onLab: () => void }) {
         )}
       </div>
 
-      {/* Modal stations */}
-      {activePoi?.kind === 'separator' && (
-        <SeparatorDialog close={() => setActivePoi(null)} collect={() => markRepaired(activePoi)} />
-      )}
-      {activePoi?.kind === 'smelter' && (
-        <SmelterDialog close={() => setActivePoi(null)} collect={() => markRepaired(activePoi)} />
-      )}
-
-      {/* Home Workshop */}
+      {activePoi?.kind === 'separator' && <SeparatorDialog close={() => setActivePoi(null)} collect={() => markRepaired(activePoi)} />}
+      {activePoi?.kind === 'smelter' && <SmelterDialog close={() => setActivePoi(null)} collect={() => markRepaired(activePoi)} />}
       {homeOpen && (
         <HomeWorkshopDialog
           save={save}
           onBuild={(id) => {
             const next = buildHomeFacility(saveRef.current, id)
             commit(next)
-            const name = homeBuildings.find((b) => b.id === id)?.name ?? '设施'
-            setToast(`已在自宅庭院建成「${name}」！`)
+            setToast(`已在自宅庭院建成「${homeBuildings.find((b) => b.id === id)?.name ?? '设施'}」！`)
           }}
           onLab={onLab}
           close={() => setHomeOpen(false)}
         />
       )}
-
-      {/* Full World Fog Map */}
-      {mapOpen && (
-        <OpenWorldMapDialog save={save} onTeleport={teleport} onReset={resetWorld} close={() => setMapOpen(false)} />
-      )}
-
-      {/* Lore Tablet Dialog */}
+      {mapOpen && <OpenWorldMapDialog save={save} onTeleport={teleport} onReset={resetWorld} close={() => setMapOpen(false)} />}
       {lorePoi && (
         <dialog ref={loreDialogRef} className="valley-dialog" aria-labelledby="lore-dialog-title" onClose={() => setLorePoi(null)}>
           <header>
