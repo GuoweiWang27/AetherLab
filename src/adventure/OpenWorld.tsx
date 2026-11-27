@@ -123,9 +123,11 @@ export function OpenWorld({ onLab }: { onLab: () => void }) {
   const quests = useMemo(() => computeOpenWorldQuests({ ...save, x: playerPos.x, y: playerPos.y }), [save, playerPos])
 
   const activeBranchInfo = trackedBranch ? quests.branches.find((b) => b.id === trackedBranch) ?? null : null
-  const trackedTarget = activeBranchInfo?.nextTarget
-    ? { x: activeBranchInfo.nextTarget.x, y: activeBranchInfo.nextTarget.y, color: activeBranchInfo.color }
-    : null
+  const trackedTarget = useMemo(() => (
+    activeBranchInfo?.nextTarget
+      ? { x: activeBranchInfo.nextTarget.x, y: activeBranchInfo.nextTarget.y, color: activeBranchInfo.color }
+      : null
+  ), [activeBranchInfo])
   const trackedRef = useRef(trackedTarget)
   useEffect(() => { trackedRef.current = trackedTarget }, [trackedTarget])
 
