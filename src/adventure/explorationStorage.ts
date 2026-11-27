@@ -8,6 +8,7 @@ export const explorationKeys = {
   foundry: 'aetherlab.foundry.v1',
   tech: 'aetherlab.tech.v1',
   region: 'aetherlab.region.v1',
+  openWorld: 'aetherlab.openworld.v1',
 } as const
 
 export function clearAllExplorationProgress() {

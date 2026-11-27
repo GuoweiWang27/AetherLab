@@ -335,6 +335,39 @@
 .math-region { background: radial-gradient(ellipse at 55% 15%, #163245, transparent 70%), #0b1622; }
 .chem-region { background: radial-gradient(ellipse at 55% 15%, #15362e, transparent 70%), #0b1918; }
 .foundry-region { background: radial-gradient(ellipse at 55% 15%, #3a201f, transparent 70%), #181013; }
+.openworld { background: radial-gradient(ellipse at 50% 10%, #172f3c, transparent 70%), #0b141c; }
+.openworld-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 800 / 440;
+  background: #0a141d;
+  cursor: crosshair;
+}
+.home-inventory-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid #3c5462;
+  border-radius: 8px;
+  background: #13222d;
+  font-size: 13px;
+}
+.inv-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 1px solid #415b6a;
+  border-radius: 99px;
+  background: #182a36;
+  color: #dce9ed;
+}
+.inv-chip i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+.inv-chip b { color: var(--valley-gold); }
 .valley button.tech-ready-btn { border-color: #78d8c8; color: #aef5e8; background: #18363b; }
 .world-map-dialog { width: min(760px, calc(100vw - 24px)); }
 .world-map-legend {
