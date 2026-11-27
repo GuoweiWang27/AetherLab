@@ -4,6 +4,14 @@
 
 ## Unreleased
 
+### Added · v1.0.0（Phase 10 桌面化与发布准备）
+
+- 选定并添加 **MIT License**（`LICENSE`）及全依赖树开源许可与安全审计声明（`THIRD_PARTY_NOTICES.md`，`npm audit --omit=dev` 零漏洞）。
+- 新增原创正式游戏图标（`public/aetherlab.svg`、零依赖生成的 Windows `public/aetherlab.ico` 及嵌入 `index.html` 的离线 SVG favicon）。
+- 新增 Windows 轻量级独立桌面窗口启动器（`scripts/launch-desktop.bat`）、一键创建桌面图标快捷方式脚本（`scripts/install-desktop-shortcut.bat`）与便携桌面发布打包脚本（`npm run package:win` / `scripts/package-release.bat`）。
+
+## [v0.9.0] - 2026-11-27
+
 ### Added · v0.9.0（Three.js 3D 开放世界与五大支线进度面板）
 
 - 引入 Three.js（MIT）打造 3D 风格化低多边形开放世界（[OpenWorld3D.ts](src/adventure/OpenWorld3D.ts)）：包含起伏顶点着色生态地形、实时软阴影与多光源、漂浮以太微光粒子、3D 自宅小屋与庭院可见建筑、21 座 3D 野外实验装置与光柱信标、第三人称 3D 角色动画，支持鼠标拖动旋转视角与滚轮缩放（含 WebGL 不可用时的 2D 自动回退）。

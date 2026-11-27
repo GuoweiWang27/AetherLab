@@ -1,9 +1,10 @@
 # 会话交接
 
-v0.9.0 · Phase 9 3D 风格化开放世界探索 · `develop`。稳定分支 `main` 对应已验收并标记的 `v0.8.8`。
+v1.0.0 · Phase 10 桌面化与正式发布准备 · `develop`。稳定分支 `main` 对应已验收并标记的 `v0.9.0`。
 
-探索模式已升级为 Three.js（MIT 许可）驱动的 **3D 低多边形风格化开放世界**（`src/adventure/OpenWorld3D.ts`、`openWorldQuests.ts`、`OpenWorld.tsx`）：
-- **3D 视觉与交互**：起伏顶点着色生态地形、实时软阴影与方向光/提灯光照、漂浮以太粒子、3D 自宅小屋与 6 座可见庭院设施、21 座 3D 野外实验装置信标与修复光柱、第三人称 3D 角色步行动画；支持鼠标拖动旋转水平视角、滚轮缩放、`WASD` 自动对齐当前视角朝向移动（WebGL 不可用时自动回退 2D）。
-- **总进度与五大支线追踪 HUD**：左上角半透明毛玻璃可折叠面板，实时显示总探索进度百分比及五大支线（自宅扩建、星穹数学·北、地热物理·东、湿地化学·南、遗迹自动化·西）独立进度条；点击任意支线即可在 3D 角色脚下显示方向罗盘指针与距离提示，再次点击切回自由漫游。
+本阶段已完成全部本地正式发布准备：
+- **许可证与合规**：根目录已添加 `LICENSE`（MIT License，版权归属 2026 王国维）与 `THIRD_PARTY_NOTICES.md`；`package.json` 升级至 `1.0.0` 并声明 `"license": "MIT"`；`npm audit --omit=dev` 报告 0 漏洞，全依赖树无 GPL/AGPL 传染性许可。
+- **正式游戏图标**：新增 `public/aetherlab.svg`、零依赖生成脚本 `scripts/generate-icon.mjs` 与 Windows 图标 `public/aetherlab.ico`，并在 `index.html` 中内嵌 SVG 图标。
+- **Windows 轻量级桌面启动与便携打包**：新增 `scripts/launch-desktop.bat`（独立无地址栏桌面窗口）、`scripts/install-desktop-shortcut.bat`（一键创建带正式图标的桌面快捷方式）与 `scripts/package-release.bat`（`npm run package:win` 生成 `dist/release/AetherLab-v1.0.0-win-portable/`）。
 
-体验入口为根目录可直接双击的 `AetherLab.html`（已将 Three.js 完整打入离线单文件）。当前 Vitest 97/97、Edge 23/23、Lint、TypeScript 与离线构建全部通过。[3D 开放世界实拍](screenshots/phase-9-openworld-3d.png)
+全量验证（ESLint 0 错误、TypeScript、Vitest 97/97、Edge 23/23、`package:win`）全部通过。等待用户验收 `v1.0.0` 后再决定是否合并 `main` 打 `v1.0.0` 标签及是否进行后续外部发布。

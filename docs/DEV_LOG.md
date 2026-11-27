@@ -169,3 +169,11 @@
 - 按用户反馈引入 Three.js（MIT）将开放世界全面升级为 3D 低多边形风格化画面：起伏地形、软阴影、多光源、漂浮以太粒子、3D 自宅与庭院可见建筑、21 座 3D 野外装置信标及第三人称 3D 角色，支持鼠标拖动旋转视角与滚轮缩放。
 - 新增左上角毛玻璃可折叠「世界总进度 & 五大大支线追踪面板」，支持自由切换追踪任一大支线，并在 3D 角色脚下与小地图同步显示方向指引与距离，兼顾高自由度与明确目标感。
 - 复测 Lint、TypeScript、Vitest 97/97、Edge 23/23 及生产与离线构建全部通过。保存离线实拍 [3D 开放世界](screenshots/phase-9-openworld-3d.png)。
+
+## 2026-11-27 · v1.0.0 · Phase 10 桌面化与发布准备
+
+- 用户验收 3D 开放世界并授权进入 Phase 10。将 `v0.9.0` 快进合并至 `main` 并标记标签 `v0.9.0`。
+- 按用户选择采用 MIT License（`LICENSE`），核查全部 219 个直接/间接依赖许可并整理 `THIRD_PARTY_NOTICES.md`，`npm audit --omit=dev` 返回 0 漏洞。
+- 新增原创正式游戏图标（`public/aetherlab.svg`、零依赖生成脚本 `scripts/generate-icon.mjs` 生成 `public/aetherlab.ico`）并内嵌至 `index.html`。
+- 新增 Windows 轻量级独立桌面应用窗口启动器（`scripts/launch-desktop.bat`）、一键创建桌面图标快捷方式脚本（`scripts/install-desktop-shortcut.bat`）与便携发布包生成脚本（`npm run package:win` / `scripts/package-release.bat`，产出 `dist/release/AetherLab-v1.0.0-win-portable/`，整体约 1.4 MB）。
+- 全量验证 ESLint 0 错误、TypeScript、Vitest 97/97、Edge 23/23 与 Windows 便携发布包生成全部通过。未执行任何远程推送或公开发布，等待用户验收 `v1.0.0`。

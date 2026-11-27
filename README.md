@@ -2,15 +2,15 @@
 
 一款计划长期开发的物理、化学与能量模拟沙盒游戏。玩家将组合材料、搭建设备并观察规则交互产生的结果。
 
-当前版本 **v0.9.0**，处于 **Phase 9 · 3D 风格化开放世界探索验收**。探索模式现已升级为 Three.js 实时渲染的 **3D 低多边形风格化开放世界**：支持 `WASD` 四向漫游、`Shift` 疾跑、鼠标拖动旋转 3D 视角与滚轮缩放、左上角可折叠「世界总进度 & 五大大支线追踪面板」（附 3D 脚下方向罗盘指针）、右上角实时小地图与 `M` 键全景迷雾传送图，以及 21 座野外实验装置与 6 座庭院建筑的「自宅工坊」。项目许可证尚未选定。
+当前版本 **v1.0.0**，处于 **Phase 10 · Windows 桌面化与正式发布准备验收**。项目已采用 **MIT License**（见 [LICENSE](LICENSE) 与 [第三方许可声明](THIRD_PARTY_NOTICES.md)），内置原创正式图标、独立无地址栏 Windows 桌面应用启动器与便携发布打包脚本。
 
-![AetherLab v0.9.0 3D 开放世界实拍](docs/screenshots/phase-9-openworld-3d.png)
+![AetherLab v1.0.0 3D 开放世界实拍](docs/screenshots/phase-9-openworld-3d.png)
 
-## 双击打开
+## 桌面窗口与离线启动
 
-在 AetherLab 项目根目录双击 **AetherLab.html**。它内嵌当前构建版本的脚本和样式，可单独复制到其他位置，用浏览器离线打开。打开时无需运行 Node.js、安装依赖或启动本地服务。
-
-如需补生成这个文件，双击 `scripts/setup.bat` 或 `scripts/build.bat`。修改源代码后，重跑构建即可刷新离线版本。
+- **独立桌面应用窗口（推荐）**：双击 [scripts/launch-desktop.bat](scripts/launch-desktop.bat)，以无地址栏独立桌面窗口运行 AetherLab；双击 [scripts/install-desktop-shortcut.bat](scripts/install-desktop-shortcut.bat) 可在桌面创建带正式图标的快捷方式。
+- **直接离线打开**：双击项目根目录的 **AetherLab.html**（约 1.4 MB），无需 Node.js、无需联网，可单独复制到任意目录游玩。
+- **生成 Windows 便携发布包**：双击 [scripts/package-release.bat](scripts/package-release.bat) 或运行 `npm.cmd run package:win`，会在 `dist/release/AetherLab-v1.0.0-win-portable/` 生成可直接分发的便携桌面包。
 
 ## 探索模式
 
